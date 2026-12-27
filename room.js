@@ -195,20 +195,28 @@ const shade=cyl(lamp,.11,.29,.23,-.22,.82,.024,shadeMat,24);shade.rotation.z=-.2
 const bulbMat=mat(0xfff2bd,{emissive:0xffd490,emissiveIntensity:2});sphere(lamp,.08,-.24,.69,.04,bulbMat);
 const lampRim=torus(lamp,.285,.013,-.244,.711,.024,C.gold);lampRim.rotation.x=-Math.PI/2;
 let lampOn=true;
-const lampButton=document.querySelector('#lamp-switch');
 function updateLamp(){
  lampGlow.intensity=lampOn?(day?2:15):0;
  shadeMat.color.setHex(lampOn?0xffe1bf:0xd4bfd9);
  shadeMat.emissiveIntensity=lampOn?(day?.08:.35):0;
  bulbMat.color.setHex(lampOn?0xfff2bd:0xc2b6ca);
  bulbMat.emissiveIntensity=lampOn?(day?.7:2):0;
- lampButton.textContent=lampOn?'关掉小灯':'点亮小灯';
- lampButton.setAttribute('aria-pressed',String(lampOn));
  if(software)renderer.force=true;
 }
-lampButton.addEventListener('click',()=>{lampOn=!lampOn;updateLamp()});
-const notebook=box(desk,.63,.06,.44,-1.03,1.677,.37,0xbca6da,.018);notebook.rotation.y=-.12;box(desk,.59,.019,.41,-1.03,1.708,.37,0xf6e9df,.010);
-line(desk,[[-1.24,1.74,.19],[-.92,1.74,.47]],.019,C.deep);
+// Actual bound desk journal. A hinge at the left spine opens the cover.
+const journal=grp('diary',-1.025,1.64,.37,desk);journal.rotation.y=-.12;
+box(journal,.75,.026,.48,0,.017,0,0x9d86be,.025);
+box(journal,.692,.059,.438,.017,.058,0,0xfff1df,.010);
+for(let j=0;j<3;j++)box(journal,.64,.006,.004,.032,.04+j*.017,.219,0xd9c7ba,.001);
+const journalPaper=texture(512,344,(g,w,h)=>{g.fillStyle='#fff1df';g.fillRect(0,0,w,h);g.fillStyle='#a38bb5';g.font='27px Georgia';g.fillText('December 27',37,49);g.strokeStyle='#d9c9d8';g.lineWidth=2;for(let y=85;y<305;y+=33){g.beginPath();g.moveTo(37,y);g.lineTo(476,y);g.stroke();}g.fillStyle='#a38bb5';g.font='40px Georgia';g.fillText('☾',444,48);});
+plane(journal,.66,.42,.026,.090,0,tMat(journalPaper),-Math.PI/2);
+const journalCover=grp(null,-.365,.096,0,journal);
+box(journalCover,.756,.040,.489,.366,.023,0,0xb19ace,.024);
+const coverTexture=texture(512,344,(g,w,h)=>{g.fillStyle='#b39bd2';g.fillRect(0,0,w,h);g.strokeStyle='#ead8a9';g.lineWidth=6;g.strokeRect(19,19,w-38,h-38);g.strokeStyle='#d8c5df';g.lineWidth=2;g.strokeRect(29,29,w-58,h-58);g.fillStyle='#ffedc6';g.beginPath();g.arc(w/2,h*.34,43,0,Math.PI*2);g.fill();g.fillStyle='#b39bd2';g.beginPath();g.arc(w/2+17,h*.31,37,0,Math.PI*2);g.fill();g.fillStyle='#fff5e2';g.textAlign='center';g.font='bold 32px Georgia';g.fillText('MOON JOURNAL',w/2,h*.67);g.font='18px Georgia';g.fillText('TSUKIHANE',w/2,h*.79);});
+plane(journalCover,.716,.455,.366,.046,0,tMat(coverTexture),-Math.PI/2);
+box(journal,.043,.115,.485,-.365,.064,0,0x8e78b0,.016);
+line(desk,[[-1.34,1.67,.115],[-.95,1.67,.115]],.016,C.deep);
+
 // Desk chair.
 const chair=grp(null,2.0,0,-1.39);chair.rotation.y=.17;for(const x of [-.40,.40])for(const z of [-.35,.35])box(chair,.09,.72,.09,x,.39,z,C.woodDark,.025);box(chair,1.02,.19,.89,0,.80,0,0xcfb9e0,.085);for(const x of [-.40,.40])box(chair,.10,.67,.11,x,1.11,.38,C.woodDark,.022);box(chair,.93,.64,.16,0,1.36,.41,0xb9a2d6,.075);
 plant(house,3.82,.05,-3.22,1.55);
@@ -229,24 +237,81 @@ plant(house,3.95,.05,3.18,.92);
 // Platform edges and four corner brass rivets.
 for(let x of [-4.25,4.25])for(let z of [-3.73,3.73])cyl(house,.06,.06,.025,x,.045,z,C.gold,16);
 
-// Info cards and interaction. No private data in the scene.
-const items={
- desk:['书桌','写点代码，发封信','这里用来做我喜欢的小工具、看文档，也常常散落着还没写完的笔记。'],
- library:['藏书','慢慢读','我喜欢语言、科学、奇妙的生物和各种古怪的故事；书架永远还有下一本的位置。'],
- window:['月亮窗','夜色很安静','月亮是这间房最重要的装饰。点右上角可以切换白天与夜晚，窗外也会一起改变。'],
- dragon:['小白龙','软乎乎的室友','一只白色小龙玩偶，象牙色的角、淡紫翅膀和小尾巴。床上当然要留一个属于龙的角落。'],
- mail:['邮筒','来自远方的信','小屋的信件角落。收到信件、发现好东西，就先放进这个小小的邮筒里。'],
- tea:['茶与甜点','慢一点也可以','一杯热茶和饼干，放在窗边慢慢喝。旁边是最适合发呆的软垫。'],
- perch:['窗边软垫','月亮旁边的位置','沿着窗下摆的小长凳，垫上淡紫软垫、金色圆枕和一本书。留个舒服的小地方，坐着看看天。'],
- plant:['窗台绿植','一点慢慢长大的绿意','陶土盆里种着一丛小小的叶子，白天晒晒太阳，晚上安安静静地陪月亮。'],
- lamp:['小夜灯','留一盏暖光','桌角的金色小灯，夜里读书时亮着。可以单独打开或关闭，不影响窗外的昼夜。']
+// Small object-local feedback replaces the old collection panel. Only the diary
+// introduces a new full interaction; existing lamp action and furniture picking stay.
+const descriptions={
+ desk:'书桌 · 写点代码，发封信',
+ library:'藏书 · 慢慢读',
+ window:'月亮窗 · 夜色很安静',
+ dragon:'小白龙 · 软乎乎的室友',
+ mail:'邮筒 · 来自远方的信',
+ tea:'茶与甜点 · 慢一点也可以',
+ perch:'窗边软垫 · 月亮旁边的位置',
+ plant:'窗台绿植 · 一点慢慢长大的绿意'
 };
-const chips=document.querySelectorAll('[data-item]');let selected=null;
-function select(name){if(!items[name])return;selected=name;const q=items[name];document.querySelector('#story-kind').textContent=q[0];document.querySelector('#story-title').textContent=q[1];document.querySelector('#story-text').textContent=q[2];chips.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.item===name)));lampButton.hidden=name!=='lamp'}
-chips.forEach(b=>{b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>select(b.dataset.item))});
+const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#object-tip');
+const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
+const entries=[
+ ['2026.12.26','第一扇窗','小窝开始有了形状。两面墙和一块木地板，窗外留给月亮，屋里摆下一张书桌。最初一切都还很简单。'],
+ ['2026.12.27','窗边的新住客','给窗下加了一条软垫长凳，窗台多了一盆绿植。小夜灯现在可以单独开关。晚上回来时，桌角还能留着一点暖光。'],
+ ['2026.12.27','一点建模笔记','今天在检查白龙的头发和翅膀。希望头发自然落下，翅膀运动时也不穿过它。慢一点检查，往往比着急收工更有用。'],
+ ['2026.12.27','留一块空地','地毯中间先不放新家具。等将来住进一个会活动的小角色，它应该有足够宽敞的位置转身、坐下，又或者只是发呆。']
+];
+let pageIndex=0,coverTarget=0,tipTimer;
+function renderEntry(){
+ const [date,title,body]=entries[pageIndex];
+ document.querySelector('#diary-date').textContent=date;
+ document.querySelector('#diary-title').textContent=title;
+ document.querySelector('#diary-text').textContent=body;
+ document.querySelector('#diary-count').textContent=(pageIndex+1)+' / '+entries.length;
+ prev.disabled=pageIndex===0;next.disabled=pageIndex===entries.length-1;
+}
+function turnPage(d){const n=pageIndex+d;if(n<0||n>=entries.length)return;pageIndex=n;renderEntry()}
+function showDiary(){
+ if(diary.open)return;
+ tip.hidden=true;renderEntry();coverTarget=1.86;
+ if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
+ diary.showModal();document.querySelector('#diary-close').focus();
+}
+function closeDiary(){if(diary.open)diary.close()}
+diary.addEventListener('close',()=>{coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
+document.querySelector('#diary-close').addEventListener('click',closeDiary);
+prev.addEventListener('click',()=>turnPage(-1));next.addEventListener('click',()=>turnPage(1));
+diary.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();turnPage(-1)}else if(e.key==='ArrowRight'){e.preventDefault();turnPage(1)}});
+diary.addEventListener('click',e=>{if(e.target===diary){const b=diary.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeDiary()}});
+tag.addEventListener('click',showDiary);
+const projection=new THREE.Vector3();
+function placeTag(){
+ camera.updateMatrixWorld();journal.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ tag.style.left=x+'px';tag.style.top=y+'px';
+ tag.hidden=diary.open||x<25||x>stage.clientWidth-25||y<45||y>stage.clientHeight-28;
+}
+function feedback(text,x,y){
+ clearTimeout(tipTimer);tip.textContent=text;tip.hidden=false;
+ const r=stage.getBoundingClientRect();
+ tip.style.left=Math.min(r.width-90,Math.max(90,x-r.left))+'px';
+ tip.style.top=Math.max(48,y-r.top-14)+'px';
+ tipTimer=setTimeout(()=>tip.hidden=true,2200);
+}
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
-canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
-canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(Object.values(groups),true);for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;if(p?.userData.item){select(p.userData.item);break;}}});
+function pick(clientX,clientY){
+ const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);
+ camera.updateMatrixWorld();scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
+ const hits=ray.intersectObjects(Object.values(groups),true);
+ for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;if(p?.userData.item)return p.userData.item}
+ return null;
+}
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];tip.hidden=true});
+canvas.addEventListener('pointercancel',()=>{down=null});
+canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)return;canvas.style.cursor=pick(e.clientX,e.clientY)?'pointer':'grab'});
+canvas.addEventListener('pointerup',e=>{
+ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
+ const name=pick(e.clientX,e.clientY);
+ if(name==='diary'){showDiary();return}
+ if(name==='lamp'){lampOn=!lampOn;updateLamp();feedback(lampOn?'小夜灯 · 已点亮':'小夜灯 · 已熄灭',e.clientX,e.clientY);return}
+ if(descriptions[name])feedback(descriptions[name],e.clientX,e.clientY)
+});
 document.querySelector('#reset').addEventListener('click',resetCamera);
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
 document.querySelector('#left').addEventListener('click',()=>rotate(-.20));document.querySelector('#right').addEventListener('click',()=>rotate(.20));
@@ -254,4 +319,4 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;placeTag();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
