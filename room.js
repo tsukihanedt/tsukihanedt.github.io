@@ -124,6 +124,29 @@ for(let shelf=0;shelf<4;shelf++){let z=-.94;const max=shelf===3?.63:.75;for(let 
 // books stacked atop with small potted plant.
 function plant(p,x,y,z,size=1){let g=grp(null,x,y,z,p);g.scale.setScalar(size);cyl(g,.22,.16,.37,0,.185,0,0xe2bdab);cyl(g,.19,.19,.03,0,.38,0,0x78645f);for(let i=0;i<7;i++){let a=i*2.39996, h=.30+rand()*.27;const leaf=sphere(g,.24,Math.cos(a)*.17,.47+h*.4,Math.sin(a)*.17,i%2?0x9bc1a3:0x6da78c,.46,1,.36);leaf.rotation.z=Math.cos(a)*.60;leaf.rotation.x=Math.sin(a)*.65;}return g}
 plant(lib,.08,3.61,.62,.83);
+// A tucked-away window perch: keep open floor and the central rug clear.
+const perch=grp('perch',-2.55,0,-3.18);
+for(const x of [-.67,.67])for(const z of [-.27,.27])box(perch,.12,.38,.12,x,.23,z,C.woodDark,.035);
+box(perch,1.75,.16,.80,0,.45,0,0xe2bea7,.065);
+box(perch,1.66,.20,.74,0,.61,0,0xcaafd9,.10);
+const bolster=box(perch,1.49,.31,.24,0,.83,-.24,0xe9d9ef,.10);
+const moonPillow=sphere(perch,.29,-.43,.78,.09,0xffe4be,1,.44,1.03);
+const moonSeam=torus(perch,.22,.012,-.43,.892,.09,0xf5cda7);moonSeam.rotation.x=-Math.PI/2;
+box(perch,.37,.09,.48,.55,.76,.07,0xf0e0cf,.045);
+for(let i=0;i<3;i++)box(perch,.018,.02,.44,.42+i*.13,.814,.07,0xd5aec8,.004);
+// A small, separately discoverable windowsill plant.
+const sillPlant=grp('plant',-1.18,1.80,-3.58);
+const leafPot=grp(null,0,0,0,sillPlant);
+cyl(leafPot,.165,.125,.245,0,.122,0,0xd5b4a4,18);
+cyl(leafPot,.179,.179,.048,0,.243,0,0xe9c4b3,18);
+cyl(leafPot,.219,.219,.035,0,.017,0,0xe4c6b8,18);
+cyl(leafPot,.147,.147,.022,0,.268,0,0x866e62,18);
+for(let i=0;i<6;i++){
+ const a=i*2.39996,h=.35+(i%3)*.045,dx=Math.cos(a),dz=Math.sin(a);
+ line(leafPot,[[0,.27,0],[dx*.06,.40,dz*.06],[dx*.13,h+.18,dz*.13]],.013,0x6a947e);
+ const leaf=sphere(leafPot,.145,dx*.14,h+.20,dz*.14,i%2?0x97bca2:0x6a9d86,.49,1.16,.35);
+ leaf.rotation.z=-dx*.75;leaf.rotation.x=dz*.75;
+}
 // Bed, pillow and duvet.
 const bed=grp(null,-2.63,0,1.76);
 for(const x of [-1.09,1.09])for(const z of [-1.63,1.63])box(bed,.18,.28,.18,x,.17,z,C.woodDark,.04);
@@ -166,9 +189,24 @@ const screen=texture(768,440,(g,w,h)=>{g.fillStyle='#29283e';g.fillRect(0,0,w,h)
 plane(laptop,1.27,.71,0,.44,.049,new THREE.MeshBasicMaterial({map:screen}));
 box(desk,.45,.07,.30,.83,1.67,.40,0xc8bce2,.10);
 // Desk lamp.
-const lamp=grp(null,1.10,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
-const shade=cyl(lamp,.11,.29,.23,-.22,.82,.024,mat(0xffe1bf,{emissive:0xf2b77c,emissiveIntensity:.20}),24);shade.rotation.z=-.2;
-sphere(lamp,.08,-.24,.69,.04,mat(0xfff2bd,{emissive:0xffd490,emissiveIntensity:2}));
+const lamp=grp('lamp',1.10,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
+const shadeMat=mat(0xffe1bf,{emissive:0xf2b77c,emissiveIntensity:.20});
+const shade=cyl(lamp,.11,.29,.23,-.22,.82,.024,shadeMat,24);shade.rotation.z=-.2;
+const bulbMat=mat(0xfff2bd,{emissive:0xffd490,emissiveIntensity:2});sphere(lamp,.08,-.24,.69,.04,bulbMat);
+const lampRim=torus(lamp,.285,.013,-.244,.711,.024,C.gold);lampRim.rotation.x=-Math.PI/2;
+let lampOn=true;
+const lampButton=document.querySelector('#lamp-switch');
+function updateLamp(){
+ lampGlow.intensity=lampOn?(day?2:15):0;
+ shadeMat.color.setHex(lampOn?0xffe1bf:0xd4bfd9);
+ shadeMat.emissiveIntensity=lampOn?(day?.08:.35):0;
+ bulbMat.color.setHex(lampOn?0xfff2bd:0xc2b6ca);
+ bulbMat.emissiveIntensity=lampOn?(day?.7:2):0;
+ lampButton.textContent=lampOn?'关掉小灯':'点亮小灯';
+ lampButton.setAttribute('aria-pressed',String(lampOn));
+ if(software)renderer.force=true;
+}
+lampButton.addEventListener('click',()=>{lampOn=!lampOn;updateLamp()});
 const notebook=box(desk,.63,.06,.44,-1.03,1.677,.37,0xbca6da,.018);notebook.rotation.y=-.12;box(desk,.59,.019,.41,-1.03,1.708,.37,0xf6e9df,.010);
 line(desk,[[-1.24,1.74,.19],[-.92,1.74,.47]],.019,C.deep);
 // Desk chair.
@@ -198,10 +236,13 @@ const items={
  window:['月亮窗','夜色很安静','月亮是这间房最重要的装饰。点右上角可以切换白天与夜晚，窗外也会一起改变。'],
  dragon:['小白龙','软乎乎的室友','一只白色小龙玩偶，象牙色的角、淡紫翅膀和小尾巴。床上当然要留一个属于龙的角落。'],
  mail:['邮筒','来自远方的信','小屋的信件角落。收到信件、发现好东西，就先放进这个小小的邮筒里。'],
- tea:['茶与甜点','慢一点也可以','一杯热茶和饼干，放在窗边慢慢喝。旁边是最适合发呆的软垫。']
+ tea:['茶与甜点','慢一点也可以','一杯热茶和饼干，放在窗边慢慢喝。旁边是最适合发呆的软垫。'],
+ perch:['窗边软垫','月亮旁边的位置','沿着窗下摆的小长凳，垫上淡紫软垫、金色圆枕和一本书。留个舒服的小地方，坐着看看天。'],
+ plant:['窗台绿植','一点慢慢长大的绿意','陶土盆里种着一丛小小的叶子，白天晒晒太阳，晚上安安静静地陪月亮。'],
+ lamp:['小夜灯','留一盏暖光','桌角的金色小灯，夜里读书时亮着。可以单独打开或关闭，不影响窗外的昼夜。']
 };
 const chips=document.querySelectorAll('[data-item]');let selected=null;
-function select(name){if(!items[name])return;selected=name;const q=items[name];document.querySelector('#story-kind').textContent=q[0];document.querySelector('#story-title').textContent=q[1];document.querySelector('#story-text').textContent=q[2];chips.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.item===name)))}
+function select(name){if(!items[name])return;selected=name;const q=items[name];document.querySelector('#story-kind').textContent=q[0];document.querySelector('#story-title').textContent=q[1];document.querySelector('#story-text').textContent=q[2];chips.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.item===name)));lampButton.hidden=name!=='lamp'}
 chips.forEach(b=>{b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>select(b.dataset.item))});
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
@@ -209,7 +250,7 @@ canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e
 document.querySelector('#reset').addEventListener('click',resetCamera);
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
 document.querySelector('#left').addEventListener('click',()=>rotate(-.20));document.querySelector('#right').addEventListener('click',()=>rotate(.20));
-let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;lampGlow.intensity=day?2:15;fill.intensity=day?1.2:1.15});
+let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;fill.intensity=day?1.2:1.15;updateLamp()});updateLamp();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
