@@ -78,3 +78,9 @@
 .field-stamp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:8px;border-top:1px solid #d4d9bf;font-size:12px;color:#527c68}.field-stamp-row #field-stamp{display:grid;place-items:center;flex:0 0 40px;height:40px;border:2px dashed #c9ceae;border-radius:50%;color:#a9b4a0;transform:rotate(-12deg)}.field-stamp-row #field-stamp[data-complete="true"]{border:2px double #528064;color:#528064;background:#dce9cb}
 @media(max-width:700px){.fieldbook-tag{min-height:44px}.fieldbook-head{padding:12px 14px 7px}.fieldbook-head h2{font-size:19px}.fieldbook-spread{grid-template-columns:1fr;gap:10px;margin:3px 7px 7px;padding:10px}.field-specimen svg{max-height:170px}.fieldbook-notes>p:not(.field-eyebrow){min-height:55px;margin-bottom:8px}.field-eyebrow{margin-bottom:4px}.fieldbook-notes h3{font-size:17px}.field-stamp-row{margin-top:8px}}
 @media(prefers-reduced-motion:reduce){.fieldbook[open]{animation:none}.field-emphasis ellipse{transition:none}}
+
+
+/* A keyboard-only, object-local handle for the physical desk hourglass. */
+.sandglass-tag{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#fff7e6f2;color:#785e47;border:1px solid white;border-radius:99px;padding:8px 12px;min-height:36px;box-shadow:0 4px 17px #78634c20;font-size:12px;font-weight:700;white-space:nowrap}
+.sandglass-tag:not(:focus-visible){opacity:0;pointer-events:none}.sandglass-tag[hidden]{display:none}
+@media(max-width:700px){.sandglass-tag{min-height:44px}}

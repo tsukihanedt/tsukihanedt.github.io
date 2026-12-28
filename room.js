@@ -364,6 +364,99 @@ let laptopOn=true;
 const laptopOff=texture(128,72,(g,w,h)=>{const grad=g.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#252337');grad.addColorStop(1,'#4c435a');g.fillStyle=grad;g.fillRect(0,0,w,h);});
 function toggleLaptop(){laptopOn=!laptopOn;laptopScreenMaterial.map=laptopOn?screen:laptopOff;laptopScreenMaterial.needsUpdate=true;stage.dataset.laptop=laptopOn?'on':'off';if(software)renderer.force=true;}stage.dataset.laptop='on';
 box(desk,.45,.07,.30,.83,1.67,.40,0xc8bce2,.10);
+// A little fifteen-second hourglass on the existing lavender desk mat.
+// The stand stays still; only the symmetric brass/glass body actually turns.
+// The two conical sand piles conserve volume through cbrt scaling.
+const sandglass=grp('sandglass',.84,1.705,.40,desk);
+const sandFoot=box(sandglass,.40,.043,.25,0,.022,0,0x927eab,.024);
+box(sandglass,.35,.012,.205,0,.049,0,0xead1a5,.009);
+const sandPivot=grp(null,0,.415,0,sandglass);
+for(const side of [-1,1]){
+ const x=side*.166;
+ cyl(sandglass,.022,.025,.347,x,.228,0,C.woodDark,16);
+ sphere(sandglass,.026,x,.415,0,C.gold);
+ const axle=cyl(sandglass,.018,.018,.040,side*.147,.415,0,C.gold,12);axle.rotation.z=Math.PI/2;
+}
+for(const side of [-1,1]){
+ const y=side*.265;
+ cyl(sandPivot,.135,.135,.028,0,y,0,0xd4ae77,24);
+ cyl(sandPivot,.107,.107,.015,0,y+side*.019,0,0xeee0cc,24);
+}
+for(const x of [-.125,.125])cyl(sandPivot,.009,.009,.503,x,0,0,C.gold,12);
+const glassCurve=[[.113,-.251],[.128,-.234],[.124,-.191],[.115,-.155],[.094,-.106],[.056,-.05],[.023,-.018],[.018,0],
+ [.023,.018],[.056,.05],[.094,.106],[.115,.155],[.124,.191],[.128,.234],[.113,.251]];
+const glassGeo=new THREE.LatheGeometry(glassCurve.map(([r,y])=>new THREE.Vector2(r,y)),software?20:32);
+const glassMat=mat(0xe3edf2,{transparent:true,opacity:.24,depthWrite:false,roughness:.26,side:THREE.DoubleSide});
+const glassShell=mesh(sandPivot,glassGeo,glassMat);glassShell.castShadow=false;glassShell.receiveShadow=false;
+for(const side of [-1,1]){
+ const trim=torus(sandPivot,.122,.008,0,side*.237,0,0xe5e1ec);trim.rotation.x=Math.PI/2;
+}
+const sandContents=grp(null,0,.415,0,sandglass);
+const sandColor=mat(0xd7a66a,{roughness:1});
+const upperSand=mesh(sandContents,new THREE.CylinderGeometry(1,0,1,24),sandColor);
+const lowerSand=mesh(sandContents,new THREE.ConeGeometry(1,1,24),sandColor);
+const sandStream=mesh(sandContents,new THREE.CylinderGeometry(.006,.006,1,10),0xe4b97a);sandStream.castShadow=false;
+const sandIndicator=mat(0x8b7ba7,{emissive:0xd4b077,emissiveIntensity:0});
+const sandGem=sphere(sandglass,.026,0,.061,.086,sandIndicator,1,.58,1);
+const sandMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const SAND_FLIP=620,SAND_SETTLE=180,SAND_FLOW=15000;
+let sandStart=null,sandTurn=0,sandFrom=0,sandMode='ready',sandProgress=1,sandLastPaint=-Infinity;
+let sandRenderedReduced=null;
+function sandPile(o,amount,anchor,up){
+ const s=Math.cbrt(Math.max(0,Math.min(1,amount))),h=.150*s,r=.098*s;
+ o.visible=s>1e-5;o.scale.set(r,h,r);o.position.y=anchor+(up?1:-1)*h*.5;
+}
+function sandFill(progress,settle=1,flow=false){
+ const p=THREE.MathUtils.clamp(progress,0,1);
+ // The inverted old pile first sits at the upper outer cap and then
+ // settles toward the neck; the bottom pile grows from the outer cap.
+ sandPile(upperSand,1-p,THREE.MathUtils.lerp(.095,.010,settle),true);
+ sandPile(lowerSand,p,-.245,true);
+ const bottomTop=-.245+.150*Math.cbrt(p);
+ sandStream.visible=flow&&p<1&&p>=0;
+ sandStream.position.y=(.010+bottomTop)*.5;sandStream.scale.y=.010-bottomTop;
+ sandProgress=p;
+ stage.dataset.sandglassProgress=String(Math.floor(p*100+.00001));
+}
+function sandPose(t,force=false){
+ if(sandStart===null)return;
+ const elapsed=Math.max(0,t-sandStart),reduced=sandMotion.matches;
+ const end=SAND_FLIP+SAND_SETTLE+SAND_FLOW;
+ if(software&&!force&&elapsed<end&&reduced===sandRenderedReduced&&t-sandLastPaint<(elapsed<SAND_FLIP?140:500))return;
+ sandLastPaint=t;sandRenderedReduced=reduced;
+ const prevMode=sandMode,prevProgress=sandProgress,prevAngle=sandPivot.rotation.x,prevStream=sandStream.visible;
+ if(elapsed<SAND_FLIP&&!reduced){
+  const f=elapsed/SAND_FLIP,e=f*f*(3-2*f);
+  sandPivot.rotation.x=(sandFrom+e)*Math.PI;sandContents.rotation.x=e*Math.PI;sandFill(1);
+  sandMode='flipping';
+ }else {
+  sandPivot.rotation.x=(1-sandFrom)*Math.PI;sandContents.rotation.x=0;
+  if(elapsed<SAND_FLIP+SAND_SETTLE){
+   const settle=reduced?1:THREE.MathUtils.clamp((elapsed-SAND_FLIP)/SAND_SETTLE,0,1);
+   sandFill(0,settle,false);sandMode='flipping';
+  }else{
+   const raw=THREE.MathUtils.clamp((elapsed-SAND_FLIP-SAND_SETTLE)/SAND_FLOW,0,1);
+   const progress=reduced&&raw<1?Math.floor(raw*4)/4:raw;
+   sandFill(progress,1,!reduced&&raw<1);sandMode=raw<1?'flowing':'finished';
+   if(raw===1){sandTurn=1-sandFrom;sandStart=null;}
+  }
+ }
+ stage.dataset.sandglass=sandMode;
+ const active=sandStart!==null;
+ sandIndicator.color.setHex(active?0xe4bc7d:sandMode==='finished'?0xc6a4e4:0x8b7ba7);
+ sandIndicator.emissiveIntensity=active?.16:0;
+ if(software&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open&&
+   (prevMode!==sandMode||prevProgress!==sandProgress||prevAngle!==sandPivot.rotation.x||prevStream!==sandStream.visible||force))renderer.force=true;
+}
+function beginSandglass(){
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return '';
+ const now=performance.now();sandPose(now,true);
+ if(sandStart!==null)return '星砂沙漏 · 正在静静落下';
+ sandFrom=sandTurn;sandStart=now;sandLastPaint=-Infinity;sandPose(now,true);
+ return '星砂沙漏 · 给自己留十五秒';
+}
+sandFill(1);stage.dataset.sandglass=sandMode;
+
 // A tiny celestial chart on its own stand, tucked beside the laptop (not on the walking route).
 // The three patterns are hand-authored decorative constellations, not a real sky location feed.
 const starMap=grp('star-map',-1.105,1.65,-.405,desk);
@@ -653,6 +746,18 @@ const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#obje
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
+const sandTag=document.querySelector('#sandglass-tag');
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&currentRoom==='study'){
+  sandPose(performance.now(),true);placeSandTag();if(software)renderer.force=true;
+ }
+});
+sandTag.addEventListener('click',()=>{
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return;
+ const r=sandTag.getBoundingClientRect();
+ feedback(beginSandglass(),r.left+r.width/2,r.top+r.height/2);placeSandTag();
+});
+
 const fieldClose=document.querySelector('#fieldbook-close');
 const fieldData=[
  {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
@@ -758,6 +863,15 @@ function placeFieldbookTag(){
  fieldTag.style.left=x+'px';fieldTag.style.top=y+'px';
  fieldTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||x<39||x>stage.clientWidth-39||y<48||y>stage.clientHeight-38;
 }
+function placeSandTag(){
+ camera.updateMatrixWorld();sandglass.getWorldPosition(projection);projection.y+=.65;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ sandTag.style.left=x+'px';sandTag.style.top=y+'px';
+ sandTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden||x<40||x>stage.clientWidth-40||y<48||y>stage.clientHeight-38;
+ const active=sandStart!==null,label=active?'星砂正在落下':sandMode==='finished'?'再翻一次星砂沙漏':'翻转星砂沙漏';
+ if(sandTag.textContent!==label){sandTag.textContent=label;sandTag.setAttribute('aria-label',label);}
+ sandTag.setAttribute('aria-disabled',String(active));
+}
 function placeWalkTag(){
  if(!walkRequested||!walkPreview||walkPreview.disposed||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden){walkTag.hidden=true;return}
  const avatar=groups['moonfeather-static'];if(!avatar){walkTag.hidden=true;return}
@@ -770,7 +884,7 @@ function placeWalkTag(){
 }
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -818,6 +932,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
+ if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
@@ -840,7 +955,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t);if((idleFrame||walkFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t);if((idleFrame||walkFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
