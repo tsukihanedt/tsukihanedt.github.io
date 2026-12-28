@@ -18,7 +18,7 @@ class SoftRenderer {
     const tris=[];let n=this.n,v=this.v,a=this.a,b=this.b;
     scene.traverseVisible(o=>{if(!o.isMesh)return;const g=o.geometry,ps=g.attributes.position,mat0=Array.isArray(o.material)?o.material[0]:o.material,channel=mat0?.map?.channel??0,uv=g.attributes[channel?'uv'+channel:'uv']??g.attributes.uv;if(!ps)return;
       const ind=g.index, count=ind?ind.count:ps.count, world=new Array(ps.count),proj=new Array(ps.count);
-      for(let i=0;i<ps.count;i++){const q=new THREE.Vector3().fromBufferAttribute(ps,i).applyMatrix4(o.matrixWorld);world[i]=q; const r=q.clone().applyMatrix4(viewProj);proj[i]=[(r.x*.5+.5)*w,(.5-r.y*.5)*h,r.z];}
+      for(let i=0;i<ps.count;i++){const q=(o.isSkinnedMesh?o.getVertexPosition(i,new THREE.Vector3()):new THREE.Vector3().fromBufferAttribute(ps,i)).applyMatrix4(o.matrixWorld);world[i]=q; const r=q.clone().applyMatrix4(viewProj);proj[i]=[(r.x*.5+.5)*w,(.5-r.y*.5)*h,r.z];}
       for(let i=0;i<count;i+=3){const ai=ind?ind.getX(i):i,bi=ind?ind.getX(i+1):i+1,ci=ind?ind.getX(i+2):i+2;
         a.subVectors(world[bi],world[ai]);b.subVectors(world[ci],world[ai]);n.crossVectors(a,b).normalize();let facing=n.dot(camDir);if(facing>=-.00001){if(mat0?.side!==THREE.DoubleSide)continue;n.negate();}
         const pp=[proj[ai],proj[bi],proj[ci]];if(pp.every(q=>q[0]<-4)||pp.every(q=>q[0]>w+4)||pp.every(q=>q[1]<-4)||pp.every(q=>q[1]>h+4))continue;
@@ -468,8 +468,10 @@ function feedback(text,x,y){
  tip.style.top=Math.max(48,y-r.top-14)+'px';
  tipTimer=setTimeout(()=>tip.hidden=true,2200);
 }
-let gazePreview=null;
-const gazeRequested=new URLSearchParams(location.search).get('gaze')==='1';
+let gazePreview=null,idlePreview=null,idleMount=null;
+const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',previewConflict=gazeAsked&&idleAsked;
+const gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict;
+if(previewConflict){stage.dataset.avatarIdle='conflict-disabled'}
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 function pick(clientX,clientY){
  const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);
@@ -485,7 +487,7 @@ canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  const name=pick(e.clientX,e.clientY);
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
- if(name==='moonfeather-static'){const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
+ if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
  if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
@@ -502,8 +504,8 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();const idleFrame=idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:scene,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>startGazePreview({THREE,loaded:r,renderer,scene,camera,stage})).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'})}}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';console.warn('Static MoonFeather unavailable:',err.message);return null;});
+const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:scene,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>startGazePreview({THREE,loaded:r,renderer,scene,camera,stage})).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'})}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';console.warn('Static MoonFeather unavailable:',err.message);return null;});
