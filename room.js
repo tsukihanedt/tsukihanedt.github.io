@@ -331,11 +331,66 @@ cyl(tea,.23,.23,.040,.26,.618,-.02,0xffe9e0);for(let i=0;i<3;i++){const a=i*2.15
 const steam=grp(null,-.23,.89,.07,tea),steamWisps=[];
 for(let i=0;i<3;i++){const wisp=grp(null,(i-1)*.032,0,0,steam),m=mat(0xf3e9fa,{transparent:true,opacity:.38,depthWrite:false});const puff=line(wisp,[[0,0,0],[.035,.06,.01],[.012,.12,.018],[-.015,.18,.02]],.012,m);puff.castShadow=false;puff.receiveShadow=false;steamWisps.push({wisp,m,i});}
 function updateTeaSteam(seconds){for(const {wisp,m,i} of steamWisps){const p=(seconds*.37+i/3)%1;wisp.position.y=.27*p;wisp.position.x=(i-1)*.032+.038*Math.sin(p*Math.PI*2+i);wisp.rotation.y=.1*Math.sin(seconds*.65+i);wisp.scale.setScalar(.7+.65*p);m.opacity=.48*Math.sin(p*Math.PI)*(1-.24*p)}}
-// Postal box and letters, beside bed.
-const mail=grp('mail',-.88,0,-2.34);box(mail,.83,1.06,.84,0,.57,0,C.wood,.045);box(mail,.95,.11,.94,0,1.12,0,0xe6c7af,.045);
-box(mail,.73,.29,.63,0,1.35,0,0xbba7dc,.06);const roof=cyl(mail,.33,.33,.72,0,1.52,0,0xbba7dc,28);roof.rotation.z=Math.PI/2;roof.scale.z=.95;
-box(mail,.66,.37,.06,0,1.39,.32,0xcbb9e6,.045);box(mail,.39,.052,.042,0,1.43,.357,0x73638f,.018);box(mail,.23,.041,.05,0,1.29,.36,C.gold,.015);
-const env=grp(null,.25,1.19,.36,mail);env.rotation.y=.3;box(env,.38,.025,.26,0,.02,0,0xfff0e4,.012);line(env,[[-.18,.038,-.12],[0,.04,.035],[.18,.038,-.12]],.008,0xc9a8b4);
+// Working mailbox: hollow body, actual hinged door and a removable paper envelope.
+// All added geometry stays above the existing stand; no new floor obstacle.
+const mail=grp('mail',-.88,0,-2.34);
+box(mail,.83,1.06,.84,0,.57,0,C.wood,.045);box(mail,.95,.11,.94,0,1.12,0,0xe6c7af,.045);
+// Shell surfaces form the real cavity rather than a solid box behind the door.
+box(mail,.73,.07,.63,0,1.235,0,0xbba7dc,.025);
+box(mail,.73,.28,.065,0,1.403,-.28,0xbba7dc,.025);
+for(const x of [-.334,.334])box(mail,.062,.285,.57,x,1.405,0,0xbba7dc,.025);
+box(mail,.60,.016,.515,0,1.279,-.022,0x73638f,.009);
+const postalArch=new THREE.Shape(),rOuter=.33,rInner=.267;
+postalArch.moveTo(-rOuter,0);
+for(let i=1;i<=24;i++){const a=Math.PI-i*Math.PI/24;postalArch.lineTo(rOuter*Math.cos(a),rOuter*Math.sin(a));}
+postalArch.lineTo(rInner,0);
+for(let i=1;i<=24;i++){const a=i*Math.PI/24;postalArch.lineTo(rInner*Math.cos(a),rInner*Math.sin(a));}
+postalArch.closePath();
+const postalRoof=mesh(mail,new THREE.ExtrudeGeometry(postalArch,{depth:.72,bevelEnabled:false,steps:1}),0xbba7dc,-.36,1.46,0);
+postalRoof.rotation.y=Math.PI/2;
+const sideArch=new THREE.Shape();sideArch.moveTo(-.30,0);
+for(let i=1;i<=24;i++){const a=Math.PI-i*Math.PI/24;sideArch.lineTo(.30*Math.cos(a),.30*Math.sin(a));}
+sideArch.closePath();
+for(const x of [-.356,.308]){
+ const cap=mesh(mail,new THREE.ExtrudeGeometry(sideArch,{depth:.048,bevelEnabled:false,steps:1}),0xb29bd2,x,1.46,0);
+ cap.rotation.y=Math.PI/2;
+}
+// Door pivots at its lower edge; handle and mail-slot relief rotate with it.
+const mailHinge=grp(null,0,1.247,.329,mail);
+box(mailHinge,.66,.34,.055,0,.17,.019,0xcbb9e6,.035);
+box(mailHinge,.58,.272,.014,0,.17,.053,0xd8caef,.014);
+box(mailHinge,.39,.047,.026,0,.223,.064,0x73638f,.012);
+box(mailHinge,.23,.040,.029,0,.079,.068,C.gold,.012);
+for(const x of [-.235,.235])box(mailHinge,.055,.04,.07,x,.013,.02,0xa58cba,.008);
+const mailSign=texture(224,72,(g,w,h)=>{g.fillStyle='#c79f85';g.fillRect(0,0,w,h);g.strokeStyle='#eed7ad';g.lineWidth=4;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#fff0d5';g.font='700 26px Georgia';g.textAlign='center';g.fillText('MOON POST',w/2,42)});
+plane(mail,.43,.138,0,.84,.429,tMat(mailSign),0,0);
+// A genuine solid envelope. The fold and gold crescent seal are raised geometry.
+const mailEnvelope=grp(null,0,1.304,.02,mail);mailEnvelope.userData.item='mail-letter';
+box(mailEnvelope,.49,.035,.275,0,0,0,0xffefe1,.011);
+line(mailEnvelope,[[-.231,.019,-.127],[0,.021,.034],[.231,.019,-.127]],.006,0xb993a9);
+line(mailEnvelope,[[-.231,.019,.127],[0,.021,-.03],[.231,.019,.127]],.004,0xe1c2bd);
+const mailSeal=cyl(mailEnvelope,.048,.052,.017,0,.025,.035,0xcc94b4,18);
+const sealMoon=texture(96,96,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#f8dfaa';g.beginPath();g.arc(45,48,24,0,Math.PI*2);g.fill();g.fillStyle='#cc94b4';g.beginPath();g.arc(56,39,21,0,Math.PI*2);g.fill()});
+plane(mailEnvelope,.079,.079,0,.036,.035,new THREE.MeshBasicMaterial({map:sealMoon,transparent:true}),-Math.PI/2);
+let mailProgress=0,mailOpen=false;stage.dataset.mailbox='closed';
+// First the hatch opens, then the letter slides clear and tilts into view.
+function poseMailbox(progress){
+ const u=THREE.MathUtils.smoothstep(progress,0,.46),slide=THREE.MathUtils.smoothstep(progress,.38,.80),tilt=THREE.MathUtils.smoothstep(progress,.79,1);
+ mailHinge.rotation.x=u*1.48;
+ mailEnvelope.position.set(0,1.304+slide*.020+tilt*.129,.02+slide*.455+tilt*.048);
+ mailEnvelope.rotation.x=tilt*1.16;mailEnvelope.rotation.y=0;
+ stage.dataset.mailboxReady=progress>.96?'true':'false';
+}
+poseMailbox(0);
+function setMailbox(open){
+ mailOpen=open;stage.dataset.mailbox=open?'open':'closed';
+ if(software||prefersReduced){mailProgress=open?1:0;poseMailbox(mailProgress);renderer.force=true;}
+}
+function advanceMailbox(){
+ const dest=mailOpen?1:0;
+ if(Math.abs(mailProgress-dest)>.001){mailProgress=prefersReduced||software?dest:THREE.MathUtils.lerp(mailProgress,dest,.15);poseMailbox(mailProgress);if(software)renderer.force=true;}
+ else if(mailProgress!==dest){mailProgress=dest;poseMailbox(mailProgress);}
+}
 // little floor cushions and baskets.
 const basket=grp(null,-3.75,0,3.35);cyl(basket,.37,.28,.48,0,.29,0,0xc9a78d,28);for(let y=.13;y<.55;y+=.11){const ring=torus(basket,.31+(y-.1)*.14,.014,0,y,0,0xac826e);ring.rotation.x=Math.PI/2;}sphere(basket,.29,.03,.55,0,0xd1aed8,.95,.55,.90);
 plant(house,3.95,.05,3.18,.92);
@@ -476,7 +531,7 @@ function advanceBath(t){let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-des
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -492,6 +547,17 @@ const descriptions={
 };
 const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#object-tip');
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
+const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
+function showLetter(){
+ if(!mailOpen){setMailbox(true);return;}
+ if(mailProgress<.96||letter.open||diary.open)return;
+ tip.hidden=true;letter.showModal();document.querySelector('#letter-close').focus();
+}
+function closeLetter(){if(letter.open)letter.close();}
+letter.addEventListener('close',()=>{setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
+document.querySelector('#letter-close').addEventListener('click',closeLetter);
+letter.addEventListener('click',e=>{if(e.target===letter){const b=letter.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeLetter()}});
+mailTag.addEventListener('click',()=>{if(!mailOpen){setMailbox(true);placeMailTag()}else showLetter()});
 const entries=[
  ['2026.12.26','第一扇窗','小窝开始有了形状。两面墙和一块木地板，窗外留给月亮，屋里摆下一张书桌。最初一切都还很简单。'],
  ['2026.12.27','窗边的新住客','给窗下加了一条软垫长凳，窗台多了一盆绿植。小夜灯现在可以单独开关。晚上回来时，桌角还能留着一点暖光。'],
@@ -526,18 +592,30 @@ const bathTag=document.querySelector('#bath-tag');
 const bathActions=[['#curtain-tag',curtain,setCurtain],['#shower-tag',shower,toggleShower],['#tub-tag',tub,toggleTub]];
 bathTag.addEventListener('click',()=>switchRoom(currentRoom==='bath'?'study':'bath'));
 for(const [id,o,fn] of bathActions)document.querySelector(id).addEventListener('click',fn);
+function placeMailTag(){
+ camera.updateMatrixWorld();
+ let visible=true;for(let node=mail;node;node=node.parent)if(!node.visible)visible=false;
+ (mailOpen?mailEnvelope:mailHinge).getWorldPosition(projection);projection.y+=mailOpen?.26:.52;projection.project(camera);
+ const mx=(projection.x*.5+.5)*stage.clientWidth,my=(.5-projection.y*.5)*stage.clientHeight;
+ mailTag.style.left=mx+'px';mailTag.style.top=my+'px';
+ mailTag.hidden=!visible||diary.open||letter.open||mx<35||mx>stage.clientWidth-35||my<48||my>stage.clientHeight-38;
+ mailTag.dataset.ready=mailOpen&&mailProgress>.96?'true':'false';
+ mailTag.setAttribute('aria-expanded',String(mailOpen));
+ mailTag.textContent=mailOpen?'☾ 取信':'☾ 邮筒';
+}
 function placeTag(){
+ placeMailTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
- locate(bathTag,b?returnDoor:bathDoor,2.75);bathTag.textContent=b?'返回书房':'前往浴室';bathTag.hidden=diary.open;
+ locate(bathTag,b?returnDoor:bathDoor,2.75);bathTag.textContent=b?'返回书房':'前往浴室';bathTag.hidden=diary.open||letter.open;
  for(const [id,o] of bathActions){const el=document.querySelector(id);el.hidden=!b||(id!=='#curtain-tag'&&!curtainOpen);if(b){locate(el,o,id==='#curtain-tag'?2.94:id==='#shower-tag'?2.93:1.35,id==='#curtain-tag'?new THREE.Vector3(1.5,0,.68):null);el.setAttribute('aria-pressed',String(id==='#curtain-tag'?!curtainOpen:id==='#shower-tag'?showerOn:tubOn));}}
  if(b){tag.hidden=true;return;}
 
  camera.updateMatrixWorld();journal.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
  tag.style.left=x+'px';tag.style.top=y+'px';
- tag.hidden=diary.open||x<25||x>stage.clientWidth-25||y<45||y>stage.clientHeight-28;
+ tag.hidden=diary.open||letter.open||x<25||x>stage.clientWidth-25||y<45||y>stage.clientHeight-28;
 }
 function feedback(text,x,y){
  clearTimeout(tipTimer);tip.textContent=text;tip.hidden=false;
@@ -578,6 +656,8 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
  if(name==='clock'){feedback('时钟 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),e.clientX,e.clientY);return}
  if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);return}
+ if(name==='mail-letter'&&mailOpen){if(mailProgress>.96)showLetter();return}
+ if(name==='mail'||name==='mail-letter'){setMailbox(!mailOpen);feedback(mailOpen?'邮筒 · 轻轻取出月牙信封':'邮筒 · 信件已收好',e.clientX,e.clientY);return}
  if(name==='diary'){showDiary();return}
  if(name==='lamp'){lampOn=!lampOn;updateLamp();feedback(lampOn?'小夜灯 · 已点亮':'小夜灯 · 已熄灭',e.clientX,e.clientY);return}
  if(descriptions[name])feedback(descriptions[name],e.clientX,e.clientY)
@@ -589,7 +669,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
