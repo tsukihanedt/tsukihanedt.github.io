@@ -59,7 +59,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75)); renderer.shadowM
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
 const camera=new THREE.OrthographicCamera(-10,10,8,-8,.1,100);
 const target=new THREE.Vector3(0,1.85,0);const controls=new OrbitControls(camera,canvas);controls.target.copy(target);controls.enableDamping=true;controls.dampingFactor=.075;controls.enablePan=false;controls.minPolarAngle=.70;controls.maxPolarAngle=1.11;controls.minAzimuthAngle=.18;controls.maxAzimuthAngle=1.38;controls.minZoom=.76;controls.maxZoom=1.6;controls.zoomSpeed=.65;controls.rotateSpeed=.63;
-function resetCamera(){camera.position.set(13.5,13.6,16.2);camera.zoom=1;controls.target.copy(target);camera.updateProjectionMatrix();controls.update();}
+function resetCamera(){camera.position.set(13.5,13.6,16.2);camera.zoom=stage.dataset.room==='bath'?1.34:1;controls.target.copy(target);camera.updateProjectionMatrix();controls.update();}
 resetCamera();
 const ambient=new THREE.HemisphereLight(0xf3e7ff,0x9b8da6,2.3);scene.add(ambient);
 const key=new THREE.DirectionalLight(0xf7dcff,3.65);key.position.set(4,11,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;key.shadow.normalBias=.035;key.shadow.bias=-.0005;key.shadow.radius=4;scene.add(key);
@@ -322,7 +322,7 @@ line(desk,[[-1.34,1.67,.115],[-.95,1.67,.115]],.016,C.deep);
 
 // Desk chair.
 const chair=grp(null,2.0,0,-1.39);chair.rotation.y=.17;for(const x of [-.40,.40])for(const z of [-.35,.35])box(chair,.09,.72,.09,x,.39,z,C.woodDark,.025);box(chair,1.02,.19,.89,0,.80,0,0xcfb9e0,.085);for(const x of [-.40,.40])box(chair,.10,.67,.11,x,1.11,.38,C.woodDark,.022);box(chair,.93,.64,.16,0,1.36,.41,0xb9a2d6,.075);
-plant(house,3.82,.05,-3.22,1.55);
+plant(house,4.03,.05,-.68,1.55); // Keep the new bathroom doorway unobstructed.
 // Low tea table and tea set.
 const tea=grp('tea',1.66,0,2.49);
 for(const x of [-.36,.36])for(const z of [-.28,.28])box(tea,.10,.44,.10,x,.24,z,0xb88d78,.026);box(tea,1.06,.15,.83,0,.52,0,0xe3c3ac,.12);
@@ -411,6 +411,73 @@ for(const x of [-.41,.41])box(threshold,.026,.016,.14,x,.004,0,C.gold,.003);
 // Platform edges and four corner brass rivets.
 for(let x of [-4.25,4.25])for(let z of [-3.73,3.73])cyl(house,.06,.06,.025,x,.045,z,C.gold,16);
 
+// Room 02 is a separate reversible scene. No character assets are introduced.
+const door=(parent,name,x,z,sign)=>{const g=grp(name,x,0,z,parent);
+ box(g,.94,2.64,.14,0,1.32,0,C.woodDark,.035);box(g,.80,2.43,.13,0,1.27,.06,0xc2acd9,.045);
+ box(g,.62,1.50,.045,0,1.34,.141,0xe9d9ef,.03);
+ const ring=torus(g,.13,.022,0,1.91,.17,C.gold);sphere(g,.055,.29,1.14,.21,C.gold);
+ const signTex=texture(320,112,(c,w,h)=>{c.fillStyle='#fff0e4';c.fillRect(0,0,w,h);c.strokeStyle='#c6a77e';c.lineWidth=5;c.strokeRect(7,7,w-14,h-14);c.fillStyle='#735b8d';c.textAlign='center';c.font='bold 37px Georgia';c.fillText(sign,w/2,h*.65)});
+ plane(g,.77,.27,0,2.30,.19,new THREE.MeshBasicMaterial({map:signTex}));
+ return g;
+};
+const bathDoor=door(scene,'bath-door',4.06,-3.75,'BATH');
+const room01=new THREE.Group();for(const o of [...scene.children])if(o!==ambient&&o!==key&&o!==fill)room01.add(o);scene.add(room01);
+const bath=grp(null);bath.visible=false;
+box(bath,6.8,.34,5.7,0,-.20,0,0xa891ca,.10);
+box(bath,6.72,.10,5.62,0,.02,0,0xe8dce9,.035);
+const tiles=texture(768,640,(c,w,h)=>{const colors=['#ebe4ec','#e1d7e8','#f3e8eb','#e9dfef'];c.fillStyle='#b9a5c0';c.fillRect(0,0,w,h);for(let row=0;row<8;row++)for(let col=0;col<10;col++){c.fillStyle=colors[(row*5+col*3)%4];c.fillRect(col*w/10+1,row*h/8+1,w/10-2,h/8-2)}});
+plane(bath,6.58,5.48,0,.075,0,tMat(tiles),-Math.PI/2);
+box(bath,6.8,3.74,.18,0,1.87,-2.76,0xe9dbee,.025);
+box(bath,.18,3.74,5.68,-3.3,1.87,0,0xe7d9eb,.025);
+for(const y of [.52,1.00,1.48]){box(bath,6.56,.018,.018,0,y,-2.656,0xc9b6d6,0);box(bath,.018,.018,5.45,-3.20,y,0,0xc9b6d6,0);}
+box(bath,6.8,.10,.23,0,3.73,-2.76,C.cream,.025);box(bath,.23,.10,5.7,-3.30,3.73,0,C.cream,.025);
+const returnDoor=door(bath,'bath-return',-3.16,1.90,'ROOM');returnDoor.rotation.y=Math.PI/2;
+const basin=grp('bath-basin',-1.74,0,-1.38,bath);
+box(basin,1.38,.95,.86,0,.55,0,0xcbb4d8,.06);box(basin,1.49,.14,1.02,0,1.10,0,0xfff0eb,.065);
+for(const x of [-.34,.34]){box(basin,.57,.72,.045,x,.58,.448,0xe6d8eb,.025);sphere(basin,.035,x+(x<0?.19:-.19),.63,.482,C.gold)}
+const basinLip=torus(basin,.325,.05,0,1.20,.075,C.cream);basinLip.rotation.x=-Math.PI/2;basinLip.scale.set(1.15,.76,1);
+sphere(basin,.32,0,1.17,.075,0xe2d9e8,1.10,.26,.74);
+cyl(basin,.04,.05,.16,0,1.27,-.31,C.gold,18);line(basin,[[0,1.30,-.31],[0,1.49,-.30],[0,1.54,-.20],[0,1.48,-.10]],.035,C.gold);
+const mirror=grp(null,-1.60,2.30,-2.62,bath);
+const mirrorDisc=cyl(mirror,.57,.57,.055,0,0,0,C.gold,32);mirrorDisc.rotation.x=Math.PI/2;
+const glassDisc=cyl(mirror,.51,.51,.056,0,0,.035,mat(0xadc6d7,{metalness:.28,roughness:.23}),32);glassDisc.rotation.x=Math.PI/2;
+line(mirror,[[-.28,.32,.073],[.05,.46,.073]],.017,C.cream);line(mirror,[[-.34,.20,.073],[-.12,.32,.073]],.012,C.cream);
+const towels=grp(null,-2.88,0,.48,bath);box(towels,.45,1.35,1.13,0,.72,0,0xc7add3,.03);
+for(const y of [.18,.65,1.25])box(towels,.53,.08,1.15,0,y,0,0xe8d6e9,.025);
+for(const [i,y] of [.27,.37,.74,.84,1.34].entries())box(towels,.43,.10,.67,.025,y,-.09,[0xf0e4f1,0xd4bcdf,0xf5e4dc,0xe5d4ea,0xc8d9d2][i],.045);
+plant(bath,-2.90,1.39,.70,.72);
+const bathRail=grp(null,0,0,0,bath);box(bathRail,3.12,.025,.025,1.52,2.92,.68,C.gold,0);box(bathRail,.025,.025,3.25,3.07,2.92,-.93,C.gold,0);
+box(bath,1.12,.022,.73,-1.04,.095,.83,0xcfb7d9,.03);for(let i=0;i<5;i++)box(bath,.93,.003,.014,-1.04,.108,.60+i*.11,0xe3d3e9,0);
+box(bath,3.20,.10,3.1,1.57,.10,-.89,0xc5bccb,.02);
+const wetTiles=texture(480,480,(c,w,h)=>{c.fillStyle='#a4a6c4';c.fillRect(0,0,w,h);for(let r=0;r<6;r++)for(let q=0;q<6;q++){c.fillStyle=(r+q)%2?'#c6d7dd':'#d1dfe0';c.fillRect(q*80+1,r*80+1,78,78)}});
+plane(bath,3.12,3.0,1.57,.157,-.89,tMat(wetTiles),-Math.PI/2);
+box(bath,3.15,.10,.12,1.57,.19,.65,0xc3a9d0,.015);box(bath,.12,.10,3.0,.015,.19,-.9,0xc3a9d0,.015);
+const tub=grp('bath-tub',1.64,0,-1.36,bath);
+box(tub,2.48,.69,1.39,0,.53,0,0xf2e7f4,.17);box(tub,2.24,.47,1.14,0,.749,0,0xc7bfda,.11);
+const roundRect=(s,w,d,r)=>{const a=-w/2,b=-d/2;s.moveTo(a+r,b);s.lineTo(a+w-r,b);s.quadraticCurveTo(a+w,b,a+w,b+r);s.lineTo(a+w,b+d-r);s.quadraticCurveTo(a+w,b+d,a+w-r,b+d);s.lineTo(a+r,b+d);s.quadraticCurveTo(a,b+d,a,b+d-r);s.lineTo(a,b+r);s.quadraticCurveTo(a,b,a+r,b);};
+const rimShape=new THREE.Shape();roundRect(rimShape,2.55,1.46,.27);const rimHole=new THREE.Path();roundRect(rimHole,2.21,1.10,.24);rimShape.holes.push(rimHole);
+const tubRim=mesh(tub,new THREE.ExtrudeGeometry(rimShape,{depth:.12,bevelEnabled:false,curveSegments:8}),C.cream,0,.94,0);tubRim.rotation.x=-Math.PI/2;
+const tubSurfaceShape=new THREE.Shape();roundRect(tubSurfaceShape,2.20,1.09,.24);const tubWater=mesh(tub,new THREE.ShapeGeometry(tubSurfaceShape),mat(0xa8d8df,{roughness:.22,transparent:true,opacity:.92}),0,.995,0);tubWater.rotation.x=-Math.PI/2;tubWater.visible=false;
+const shower=grp('bath-shower',2.61,0,-2.41,bath);
+line(shower,[[0,.76,0],[0,2.68,0],[0,2.92,.16],[0,2.92,.42]],.032,C.gold);
+const showerhead=cyl(shower,.15,.17,.065,0,2.86,.42,0xe5c79d,20);for(const x of [-.14,.14])sphere(shower,.073,x,1.16,.055,C.gold);
+const water=grp(null,0,0,0,shower);const drops=[];
+for(let i=0;i<18;i++){const a=i*2.39996,r=.04+.12*(i%4)/3;const d=cyl(water,.012,.012,.12,Math.cos(a)*r,2.70-(i%9)*.19,.42+Math.sin(a)*r,mat(0x9ccedb,{transparent:true,opacity:.76}),8);drops.push(d);}
+water.visible=false;
+const curtain=grp('bath-curtain',0,0,0,bath),folds=[];
+for(let i=0;i<18;i++){const fold=grp(null,0,0,0,curtain);box(fold,.198,2.60,.092,0,1.50,0,i%2?0xe6d7ef:0xd4c3e7,.023);const dr=torus(fold,.043,.010,0,2.91,0,C.gold);dr.rotation.y=Math.PI/2;folds.push(fold);}
+const sideFolds=[];for(let i=0;i<18;i++){const fold=grp(null,0,0,0,curtain);fold.rotation.y=Math.PI/2;box(fold,.207,2.60,.092,0,1.50,0,i%2?0xe6d7ef:0xd4c3e7,.023);const dr=torus(fold,.043,.010,0,2.91,0,C.gold);dr.rotation.y=Math.PI/2;sideFolds.push(fold);}
+let curtainOpen=true,curtainProgress=1,showerOn=false,tubOn=false,currentRoom='study',gazeWhenStudy=null,lastBathSplash=-Infinity;
+function poseCurtain(p){for(let i=0;i<folds.length;i++){folds[i].position.set(.05+i*(.174*(1-p)+.031*p),0,.68+.05*Math.sin(i*Math.PI/2));}for(let i=0;i<sideFolds.length;i++){sideFolds[i].position.set(3.07+.044*Math.sin(i*Math.PI/2),0,-2.52+i*(.185*(1-p)+.031*p))}stage.dataset.curtainReady=p<.002||p>.998?'true':'false';if(software)renderer.force=true;}
+poseCurtain(1);stage.dataset.curtain='open';stage.dataset.shower='off';stage.dataset.tub='off';stage.dataset.room='study';
+function setCurtain(){curtainOpen=!curtainOpen;stage.dataset.curtain=curtainOpen?'open':'closed';if(software||prefersReduced){curtainProgress=curtainOpen?1:0;poseCurtain(curtainProgress)}placeTag();}
+function advanceBath(t){let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
+ if(showerOn&&!prefersReduced&&(!software||t-lastBathSplash>=240)){lastBathSplash=t;drops.forEach((d,i)=>d.position.y=1.02+(1.66-((t*.0018+i*.19)%1.66)));if(software)renderer.force=true;}
+}
+function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
+function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
+function switchRoom(to){if(to===currentRoom||diary.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
 const descriptions={
@@ -455,7 +522,18 @@ diary.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();
 diary.addEventListener('click',e=>{if(e.target===diary){const b=diary.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeDiary()}});
 tag.addEventListener('click',showDiary);
 const projection=new THREE.Vector3();
+const bathTag=document.querySelector('#bath-tag');
+const bathActions=[['#curtain-tag',curtain,setCurtain],['#shower-tag',shower,toggleShower],['#tub-tag',tub,toggleTub]];
+bathTag.addEventListener('click',()=>switchRoom(currentRoom==='bath'?'study':'bath'));
+for(const [id,o,fn] of bathActions)document.querySelector(id).addEventListener('click',fn);
 function placeTag(){
+ const b=currentRoom==='bath';
+ camera.updateMatrixWorld();
+ function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
+ locate(bathTag,b?returnDoor:bathDoor,2.75);bathTag.textContent=b?'返回书房':'前往浴室';bathTag.hidden=diary.open;
+ for(const [id,o] of bathActions){const el=document.querySelector(id);el.hidden=!b||(id!=='#curtain-tag'&&!curtainOpen);if(b){locate(el,o,id==='#curtain-tag'?2.94:id==='#shower-tag'?2.93:1.35,id==='#curtain-tag'?new THREE.Vector3(1.5,0,.68):null);el.setAttribute('aria-pressed',String(id==='#curtain-tag'?!curtainOpen:id==='#shower-tag'?showerOn:tubOn));}}
+ if(b){tag.hidden=true;return;}
+
  camera.updateMatrixWorld();journal.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
  tag.style.left=x+'px';tag.style.top=y+'px';
@@ -476,7 +554,8 @@ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 function pick(clientX,clientY){
  const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);
  camera.updateMatrixWorld();scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
- const hits=ray.intersectObjects(Object.values(groups),true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
+ const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
+ const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;if(p?.userData.item)return p.userData.item}
  return null;
 }
@@ -486,6 +565,12 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)retur
 canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  const name=pick(e.clientX,e.clientY);
+ if(name==='bath-door'){switchRoom('bath');return}
+ if(name==='bath-return'){switchRoom('study');return}
+ if(name==='bath-curtain'){setCurtain();feedback(curtainOpen?'浴帘 · 已拉开':'浴帘 · 已合上',e.clientX,e.clientY);return}
+ if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
+ if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
+ if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
@@ -504,8 +589,8 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();const idleFrame=idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:scene,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>startGazePreview({THREE,loaded:r,renderer,scene,camera,stage})).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'})}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';console.warn('Static MoonFeather unavailable:',err.message);return null;});
+const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';console.warn('Static MoonFeather unavailable:',err.message);return null;});

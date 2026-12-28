@@ -27,3 +27,6 @@
 .diary-nav button:disabled{opacity:.35;cursor:default}.diary-nav button:not(:disabled):hover,.diary-close:hover{background:#eddde8}
 @media(max-width:700px){.room{height:max(420px,calc(100dvh - 125px));max-height:760px}.diary-tag{font-size:11px;padding:6px 9px;min-height:30px}.diary-binding{width:14px;border-right:4px solid #957daf}.diary-binding>*{display:none}.diary-page{padding:23px 19px 17px;margin:7px 7px 7px 0}.diary-entry{min-height:210px}.diary-header h2{font-size:21px}.diary-entry>p:not(.diary-date){font-size:14px}.diary-nav button{padding:9px 9px}}
 @media(prefers-reduced-motion:reduce){.diary[open]{animation:none}}
+
+/* Object-local room navigation; bath fixtures remain directly clickable. */
+#room-heading,#room-title{color:inherit;font-weight:inherit}.bath-tag{position:absolute;z-index:3;transform:translate(-50%,-100%);border:1px solid #fff;background:#fffaf4ed;box-shadow:0 4px 17px #6e568b20;color:#75608d;border-radius:99px;font-size:12px;line-height:1;padding:8px 11px;min-height:34px;font-weight:700;white-space:nowrap}.bath-tag:hover,.bath-tag:focus-visible{background:#fff2d6}.bath-tag[hidden]{display:none}.bath-action:not(:focus-visible){opacity:0;pointer-events:none}.room[data-room="bath"] .stage-note{color:#736487}@media(max-width:700px){.bath-tag{min-height:44px;font-size:11px}}
