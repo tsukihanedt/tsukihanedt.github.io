@@ -243,9 +243,13 @@ const desk=grp('desk',2.1,0,-2.76);for(const x of [-1.24,1.24])for(const z of [-
 box(desk,.66,.41,1.12,-.96,1.24,.02,0xd1ac95,.04);box(desk,.58,.28,.065,-.96,1.26,.61,0xddbda3,.025);box(desk,.24,.044,.078,-.96,1.29,.66,C.gold,.012);
 box(desk,1.45,.045,.93,-.08,1.672,.04,0x726779,.03);box(desk,1.35,.038,.48,-.08,1.713,.18,0x9184a4,.024);
 for(let ix=0;ix<10;ix++)for(let iz=0;iz<3;iz++)box(desk,.103,.022,.095,-.63+ix*.122,1.744,.02+iz*.117,0xe7dff0,.012);
-const laptop=grp(null,-.08,1.706,-.43,desk);laptop.rotation.x=-.17;box(laptop,1.46,.90,.055,0,.44,0,0x756d8e,.042);box(laptop,1.35,.79,.014,0,.44,.035,0x262940,.021);
+const laptop=grp('laptop',-.08,1.706,-.43,desk);laptop.rotation.x=-.17;box(laptop,1.46,.90,.055,0,.44,0,0x756d8e,.042);box(laptop,1.35,.79,.014,0,.44,.035,0x262940,.021);
 const screen=texture(768,440,(g,w,h)=>{g.fillStyle='#29283e';g.fillRect(0,0,w,h);g.fillStyle='#393850';g.fillRect(0,0,w,38);for(const [i,c] of ['#ed9db8','#f0d595','#92d1a3'].entries()){g.fillStyle=c;g.beginPath();g.arc(21+i*23,19,6,0,Math.PI*2);g.fill()}g.font='22px monospace';g.fillStyle='#b7a5e6';g.fillText('~/moon-nook',30,87);g.fillStyle='#c9e4ca';g.fillText('> hello, little world;',30,136);g.fillStyle='#efdfb8';g.fillText('> build something lovely',30,182);g.fillStyle='#a9b4eb';g.fillText('status:  active',30,228);g.fillStyle='#9479c2';g.fillRect(30,258,16,22);g.strokeStyle='#553d75';g.strokeRect(30,315,695,90);g.fillStyle='#d3c6e5';g.font='19px Georgia';g.fillText('No rush. The moon is still here.',53,365);});
-plane(laptop,1.27,.71,0,.44,.049,new THREE.MeshBasicMaterial({map:screen}));
+const laptopScreenMaterial=new THREE.MeshBasicMaterial({map:screen});
+plane(laptop,1.27,.71,0,.44,.049,laptopScreenMaterial);
+let laptopOn=true;
+const laptopOff=texture(128,72,(g,w,h)=>{const grad=g.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#252337');grad.addColorStop(1,'#4c435a');g.fillStyle=grad;g.fillRect(0,0,w,h);});
+function toggleLaptop(){laptopOn=!laptopOn;laptopScreenMaterial.map=laptopOn?screen:laptopOff;laptopScreenMaterial.needsUpdate=true;stage.dataset.laptop=laptopOn?'on':'off';if(software)renderer.force=true;}stage.dataset.laptop='on';
 box(desk,.45,.07,.30,.83,1.67,.40,0xc8bce2,.10);
 // Desk lamp.
 const lamp=grp('lamp',1.10,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
@@ -293,6 +297,75 @@ const env=grp(null,.25,1.19,.36,mail);env.rotation.y=.3;box(env,.38,.025,.26,0,.
 // little floor cushions and baskets.
 const basket=grp(null,-3.75,0,3.35);cyl(basket,.37,.28,.48,0,.29,0,0xc9a78d,28);for(let y=.13;y<.55;y+=.11){const ring=torus(basket,.31+(y-.1)*.14,.014,0,y,0,0xac826e);ring.rotation.x=Math.PI/2;}sphere(basket,.29,.03,.55,0,0xd1aed8,.95,.55,.90);
 plant(house,3.95,.05,3.18,.92);
+// Compact custom wardrobe occupying the real 0.96m left-wall gap, not the walking rug.
+const wardrobe=grp('wardrobe',-3.96,0,-.605);
+const W=.69,D=.86,H=3.25;
+const wardrobeDoors=[];
+box(wardrobe,D,.14,W,0,.12,0,0xb18f82,.04);
+box(wardrobe,.10,H,W,-D/2+.05,H/2+.18,0,0xd8bca9,.025);
+for(const z of [-W/2+.05,W/2-.05])box(wardrobe,D-.08,H,.10,.015,H/2+.18,z,C.wood,.025);
+box(wardrobe,D+.06,.13,W+.06,0,H+.24,0,0xe1c5b1,.035);
+box(wardrobe,D-.04,.10,W-.09,0,2.91,0,C.wood,.023);
+box(wardrobe,D-.04,.10,W-.09,0,.63,0,C.wood,.023);
+box(wardrobe,D-.07,.09,W-.10,0,.23,0,C.wood,.022);
+// Rail, real wooden hangers, two folded lavender garments, no role or costume claims.
+const rail=cyl(wardrobe,.028,.028,W-.16,.04,2.69,0,C.gold,16);rail.rotation.x=Math.PI/2;
+for(const [i,z] of [-.20,0,.20].entries()){
+ const hanger=grp(null,.04,2.65,z,wardrobe);
+ // Use explicit straight members: a fitted Catmull curve through the sharp hanger corners is unstable.
+ for(const [a,b] of [[[0,0,0],[0,-.1,0]],[[0,-.1,0],[0,-.2,-.12]],[[0,-.1,0],[0,-.2,.12]],[[0,-.2,-.12],[0,-.2,.12]]]){
+   const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),d=vb.clone().sub(va),mid=va.clone().add(vb).multiplyScalar(.5);
+   const piece=cyl(hanger,.012,.012,d.length(),mid.x,mid.y,mid.z,C.woodDark,10);piece.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+ }
+ const cloth=box(hanger,.10,.59,.18,0,-.49,0,[0xc7aedf,0xf1e5ef,0x9f8ebf][i],.034);
+ box(hanger,.12,.09,.22,0,-.23,0,[0xb99bd2,0xe7cddf,0x8d7aa8][i],.025);
+}
+for(let i=0;i<3;i++)box(wardrobe,.49,.085,.43,.08,.78+i*.083,0,[0xe8d8f0,0xc2abd6,0xf5e5d8][i],.027);
+for(let i=0;i<2;i++)box(wardrobe,.40,.19,.28,-.01,.39,-.16+i*.32,i?0xd4b7cd:0xe6caad,.04);
+const doorW=W/2-.022;
+for(const sign of [-1,1]){
+ const hinge=grp(null,D/2,H/2+.18,sign*(W/2-.015),wardrobe);
+ const z=-sign*doorW/2;
+ box(hinge,.09,H-.16,doorW,.045,0,z,0xdcc6e8,.025);
+ // Full length panels with restrained gold trim and pale lavender inset.
+ box(hinge,.022,H-.37,doorW-.09,.103,0,z,0xc4afd9,.009);
+ for(const y of [-1.27,1.27])box(hinge,.020,.052,doorW-.09,.117,y,z,C.cream,.008);
+ box(hinge,.036,.24,.03,.13,-.14,z-sign*(doorW*.32),C.gold,.01);
+ for(const y of [-1.0,1.0])box(hinge,.014,.095,.014,.104,y,-sign*.04,0xc3a58a,.006);
+ wardrobeDoors.push({hinge,sign});
+}
+let wardrobeOpen=false;stage.dataset.wardrobe='closed';
+function toggleWardrobe(){
+ wardrobeOpen=!wardrobeOpen;stage.dataset.wardrobe=wardrobeOpen?'open':'closed';
+ if(software||prefersReduced){for(const {hinge,sign} of wardrobeDoors)hinge.rotation.y=-sign*(wardrobeOpen?Math.PI*.48:0);renderer.force=true}
+}
+// A floating bedside shelf and independent moon-shaped night sconce.
+// Both are strictly wall-side, above the narrow strip beside the existing bed.
+const bedside=grp(null,-4.19,0,.69);
+box(bedside,.32,.12,.91,0,1.35,0,0xdfc3ad,.035);
+for(const z of [-.28,.28])box(bedside,.10,.28,.06,-.13,1.16,z,C.woodDark,.02);
+box(bedside,.24,.064,.29,-.015,1.444,.21,0xd2b6e8,.02);
+box(bedside,.22,.024,.27,-.015,1.487,.21,0xffeee4,.012);
+const bedsideCup=cyl(bedside,.068,.047,.15,-.015,1.49,-.20,C.cream,16);
+const bedLamp=grp('bedlamp',-4.27,2.30,.68);
+box(bedLamp,.10,.62,.56,0,0,0,C.wood,.05);
+const starMat=mat(0xffe9be,{emissive:0xffd592,emissiveIntensity:.65});
+const moonShape=new THREE.Shape();moonShape.moveTo(.06,.35);moonShape.quadraticCurveTo(-.39,.23,-.31,-.09);moonShape.quadraticCurveTo(-.22,-.34,.12,-.22);moonShape.quadraticCurveTo(-.08,-.14,-.065,.07);moonShape.quadraticCurveTo(-.06,.24,.06,.35);
+const moonShade=mesh(bedLamp,new THREE.ExtrudeGeometry(moonShape,{depth:.07,bevelEnabled:true,bevelThickness:.013,bevelSize:.012,bevelSegments:2,steps:1}),starMat,.09,0,0);moonShade.rotation.y=Math.PI/2;
+const bulbNight=sphere(bedLamp,.035,.20,.15,.14,starMat);
+const bedGlow=new THREE.PointLight(0xffd79c,5,3,2);bedGlow.position.set(-3.85,2.3,.68);scene.add(bedGlow);
+let bedLampOn=true;
+function updateBedLamp(){bedGlow.intensity=bedLampOn?(day?.7:5):0;starMat.color.setHex(bedLampOn?0xffe9be:0xd4bfd9);starMat.emissiveIntensity=bedLampOn?(day?.18:.65):0;stage.dataset.bedlamp=bedLampOn?'on':'off';if(software)renderer.force=true;}
+// Recessed picture of a pale star above the bed, kept away from the clock.
+const bedArt=grp(null,-4.33,3.0,2.35);
+box(bedArt,.07,.83,.68,0,0,0,C.wood,.035);
+const bedArtTex=texture(256,320,(g,w,h)=>{g.fillStyle='#f8e8ed';g.fillRect(0,0,w,h);g.fillStyle='#baa0d4';g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?46:98;const x=w/2+Math.cos(a)*r,y=h*.46+Math.sin(a)*r;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fill();g.fillStyle='#9b86b5';g.font='16px Georgia';g.textAlign='center';g.fillText('GOOD NIGHT',w/2,h*.84);});
+plane(bedArt,.58,.72,.045,0,0,tMat(bedArtTex),0,Math.PI/2);
+// A narrow threshold at the cutaway front suggests a future passage; it adds
+// no tall obstacle or false door interaction, and is outside the verified route.
+const threshold=grp(null,-.20,.045,3.88);
+box(threshold,.94,.014,.16,0,0,0,0xd1b297,.012);
+for(const x of [-.41,.41])box(threshold,.026,.016,.14,x,.004,0,C.gold,.003);
 // Platform edges and four corner brass rivets.
 for(let x of [-4.25,4.25])for(let z of [-3.73,3.73])cyl(house,.06,.06,.025,x,.045,z,C.gold,16);
 
@@ -367,6 +440,9 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)retur
 canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  const name=pick(e.clientX,e.clientY);
+ if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
+ if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
+ if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
  if(name==='clock'){feedback('时钟 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),e.clientX,e.clientY);return}
  if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);return}
  if(name==='diary'){showDiary();return}
@@ -376,8 +452,8 @@ canvas.addEventListener('pointerup',e=>{
 document.querySelector('#reset').addEventListener('click',resetCamera);
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
 document.querySelector('#left').addEventListener('click',()=>rotate(-.20));document.querySelector('#right').addEventListener('click',()=>rotate(.20));
-let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;synchronizeSky();ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;fill.intensity=day?1.2:1.15;updateLamp()});updateLamp();
+let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;synchronizeSky();ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;fill.intensity=day?1.2:1.15;updateLamp();updateBedLamp()});updateLamp();updateBedLamp();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);placeTag();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
