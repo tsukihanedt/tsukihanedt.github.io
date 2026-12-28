@@ -58,3 +58,8 @@
 .plant-tag:not(:focus-visible){opacity:0;pointer-events:none}
 .plant-tag[hidden]{display:none}
 @media(max-width:700px){.plant-tag{min-height:44px}}
+
+/* Keyboard-accessible opt-in action; scene itself remains the mouse/touch hit target. */
+.walk-tag{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#f7f0ffed;color:#6f5d96;border:1px solid white;border-radius:99px;padding:8px 12px;min-height:36px;box-shadow:0 4px 17px #6e568b20;font-size:12px;font-weight:700;white-space:nowrap}
+.walk-tag:not(:focus-visible){opacity:0;pointer-events:none}.walk-tag[hidden]{display:none}
+@media(max-width:700px){.walk-tag{min-height:44px}}
