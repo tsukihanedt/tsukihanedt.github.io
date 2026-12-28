@@ -200,8 +200,38 @@ box(perch,1.66,.20,.74,0,.61,0,0xcaafd9,.10);
 const bolster=box(perch,1.49,.31,.24,0,.83,-.24,0xe9d9ef,.10);
 const moonPillow=sphere(perch,.29,-.43,.78,.09,0xffe4be,1,.44,1.03);
 const moonSeam=torus(perch,.22,.012,-.43,.892,.09,0xf5cda7);moonSeam.rotation.x=-Math.PI/2;
-box(perch,.37,.09,.48,.55,.76,.07,0xf0e0cf,.045);
-for(let i=0;i<3;i++)box(perch,.018,.02,.44,.42+i*.13,.814,.07,0xd5aec8,.004);
+// Little botanical fieldbook replaces the existing decorative book on the perch.
+// All geometry stays on the cushion, independent of the windowsill plant/watering can.
+const fieldbookMesh=grp('fieldbook',.26,.71,.09,perch);
+box(fieldbookMesh,.478,.024,.418,0,.012,0,0x71958a,.018);
+box(fieldbookMesh,.442,.052,.386,.009,.047,0,0xfff3dc,.008);
+for(let j=0;j<3;j++)box(fieldbookMesh,.42,.003,.006,.01,.028+j*.014,.194,0xd9c5a6,.001);
+const fieldPageTex=texture(384,332,(g,w,h)=>{
+ g.fillStyle='#fff3dc';g.fillRect(0,0,w,h);g.strokeStyle='#d8cdb3';g.strokeRect(16,16,w-32,h-32);
+ g.fillStyle='#537e6b';g.beginPath();g.moveTo(187,261);g.bezierCurveTo(61,188,158,76,204,36);g.bezierCurveTo(300,101,277,209,187,261);g.fill();
+ g.strokeStyle='#f6edca';g.lineWidth=4;g.beginPath();g.moveTo(188,265);g.quadraticCurveTo(203,160,204,48);g.stroke();
+ for(let i=0;i<4;i++){const y=91+i*38,x=201-i*3;g.beginPath();g.moveTo(x,y+24);g.lineTo(x-46,y-7);g.moveTo(x,y+24);g.lineTo(x+37,y-15);g.stroke();}
+ g.fillStyle='#688879';g.font='20px Georgia';g.textAlign='center';g.fillText('HERBARIUM',w/2,294);
+});
+plane(fieldbookMesh,.428,.375,.009,.074,0,tMat(fieldPageTex),-Math.PI/2);
+const fieldCover=grp(null,-.239,.078,0,fieldbookMesh);
+box(fieldCover,.478,.026,.418,.239,.013,0,0x86ae9a,.017);
+const fieldCoverTex=texture(384,332,(g,w,h)=>{
+ g.fillStyle='#86ae9a';g.fillRect(0,0,w,h);g.strokeStyle='#e5d2a4';g.lineWidth=3;g.strokeRect(18,18,w-36,h-36);
+ g.fillStyle='#e9e7bd';g.beginPath();g.moveTo(186,205);g.bezierCurveTo(72,146,163,59,211,34);g.bezierCurveTo(293,104,265,182,186,205);g.fill();
+ g.strokeStyle='#719785';g.lineWidth=4;g.beginPath();g.moveTo(179,218);g.quadraticCurveTo(206,126,211,51);g.stroke();
+ g.strokeStyle='#e7d0a2';g.beginPath();g.arc(294,65,19,-Math.PI*.9,Math.PI*.7);g.stroke();
+ g.fillStyle='#fdf6d9';g.font='27px Georgia';g.textAlign='center';g.fillText('FIELD NOTES',w/2,263);g.font='17px Georgia';g.fillText('WINDOW GARDEN',w/2,289);
+});
+plane(fieldCover,.450,.394,.239,.028,0,tMat(fieldCoverTex),-Math.PI/2);
+box(fieldbookMesh,.035,.115,.418,-.222,.058,0,0x678775,.012);
+const fieldRibbonMat=mat(0xcaad7f,{roughness:.9});
+box(fieldbookMesh,.066,.012,.09,.143,.041,.23,fieldRibbonMat,.006);
+let fieldCoverTarget=0;const fieldMotion=matchMedia('(prefers-reduced-motion: reduce)');
+stage.dataset.fieldbook='closed';stage.dataset.fieldbookProgress='0';
+function setFieldCover(open){fieldCoverTarget=open?1.86:0;stage.dataset.fieldbook=open?'open':'closed';if(software||fieldMotion.matches){fieldCover.rotation.z=fieldCoverTarget;if(software)renderer.force=true;}}
+function advanceFieldbook(){if(Math.abs(fieldCover.rotation.z-fieldCoverTarget)>.006){fieldCover.rotation.z=fieldMotion.matches||software?fieldCoverTarget:THREE.MathUtils.lerp(fieldCover.rotation.z,fieldCoverTarget,.19);if(software)renderer.force=true;}else fieldCover.rotation.z=fieldCoverTarget;}
+
 // A small, separately discoverable windowsill plant.
 const sillPlant=grp('plant',-1.18,1.80,-3.58);
 const leafPot=grp(null,0,0,0,sillPlant);
@@ -605,7 +635,7 @@ function advanceBath(t){let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-des
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -622,17 +652,47 @@ const descriptions={
 const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#object-tip');
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
+const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
+const fieldClose=document.querySelector('#fieldbook-close');
+const fieldData=[
+ {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
+ {title:'中央叶脉',body:'从叶柄向叶尖观察，主脉像一条细细的线，侧脉则向两边分开。图中用浅色线条标出了这次观察的位置。'},
+ {title:'新叶与枝条',body:'把视线移向中央：较短的枝条向上生长，替以后展开的新叶留下一点空间。'}
+];
+const fieldSeen=new Set(),fieldButtons=[0,1,2].map(i=>document.querySelector('#field-detail-'+i));
+function observeField(i){
+ if(!fieldbook.open||!Number.isInteger(i)||i<0||i>=fieldData.length)return;
+ fieldSeen.add(i);const entry=fieldData[i];fieldbook.dataset.detail=String(i);
+ document.querySelector('#field-detail-title').textContent=entry.title;
+ document.querySelector('#field-detail-text').textContent=entry.body;
+ for(const [j,button] of fieldButtons.entries()){button.setAttribute('aria-pressed',String(i===j));button.dataset.seen=String(fieldSeen.has(j));}
+ const count=fieldSeen.size;stage.dataset.fieldbookProgress=String(count);
+ document.querySelector('#field-progress').textContent=count===3?'观察完成 · 已盖上小叶章':`已观察 ${count} / 3`;
+ document.querySelector('#field-stamp').setAttribute('data-complete',String(count===3));
+ fieldRibbonMat.color.setHex(count===3?0x779f79:0xcaad7f);if(software)renderer.force=true;
+}
+function showFieldbook(){
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
+ tip.hidden=true;setFieldCover(true);fieldbook.showModal();walkPreview?.sync();placeTag();fieldClose.focus();
+}
+function closeFieldbook(){if(fieldbook.open)fieldbook.close();}
+fieldTag.addEventListener('click',showFieldbook);fieldClose.addEventListener('click',closeFieldbook);
+fieldbook.addEventListener('close',()=>{setFieldCover(false);walkPreview?.sync();placeTag();if(!fieldTag.hidden)fieldTag.focus();});
+fieldbook.addEventListener('click',e=>{if(e.target===fieldbook){const b=fieldbook.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeFieldbook();}});
+for(const [i,button] of fieldButtons.entries())button.addEventListener('click',()=>observeField(i));
+
 
 const plantTag=document.querySelector('#plant-tag');
 plantTag.addEventListener('click',()=>{
- if(currentRoom!=='study'||diary.open||letter.open)return;
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
  const r=plantTag.getBoundingClientRect();
  feedback(beginPlantCare(),r.left+r.width/2,r.top+r.height/2);
 });
 
 function showLetter(){
+ if(currentRoom!=='study'||diary.open||fieldbook.open)return;
  if(!mailOpen){setMailbox(true);return;}
- if(mailProgress<.96||letter.open||diary.open)return;
+ if(mailProgress<.96||letter.open||diary.open||fieldbook.open)return;
  tip.hidden=true;letter.showModal();walkPreview?.sync();document.querySelector('#letter-close').focus();
 }
 function closeLetter(){if(letter.open)letter.close();}
@@ -657,7 +717,7 @@ function renderEntry(){
 }
 function turnPage(d){const n=pageIndex+d;if(n<0||n>=entries.length)return;pageIndex=n;renderEntry()}
 function showDiary(){
- if(diary.open)return;
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
  tip.hidden=true;renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
  diary.showModal();walkPreview?.sync();document.querySelector('#diary-close').focus();
@@ -680,7 +740,7 @@ function placeMailTag(){
  (mailOpen?mailEnvelope:mailHinge).getWorldPosition(projection);projection.y+=mailOpen?.26:.52;projection.project(camera);
  const mx=(projection.x*.5+.5)*stage.clientWidth,my=(.5-projection.y*.5)*stage.clientHeight;
  mailTag.style.left=mx+'px';mailTag.style.top=my+'px';
- mailTag.hidden=!visible||diary.open||letter.open||mx<35||mx>stage.clientWidth-35||my<48||my>stage.clientHeight-38;
+ mailTag.hidden=!visible||diary.open||letter.open||fieldbook.open||mx<35||mx>stage.clientWidth-35||my<48||my>stage.clientHeight-38;
  mailTag.dataset.ready=mailOpen&&mailProgress>.96?'true':'false';
  mailTag.setAttribute('aria-expanded',String(mailOpen));
  mailTag.textContent=mailOpen?'☾ 取信':'☾ 邮筒';
@@ -690,10 +750,16 @@ function placePlantTag(){
  camera.updateMatrixWorld();sillPlant.getWorldPosition(projection);projection.y+=.80;projection.project(camera);
  const px=(projection.x*.5+.5)*stage.clientWidth,py=(.5-projection.y*.5)*stage.clientHeight;
  plantTag.style.left=px+'px';plantTag.style.top=py+'px';
- plantTag.hidden=currentRoom!=='study'||diary.open||letter.open||px<42||px>stage.clientWidth-42||py<55||py>stage.clientHeight-45;
+ plantTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||px<42||px>stage.clientWidth-42||py<55||py>stage.clientHeight-45;
+}
+function placeFieldbookTag(){
+ camera.updateMatrixWorld();fieldbookMesh.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ fieldTag.style.left=x+'px';fieldTag.style.top=y+'px';
+ fieldTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||x<39||x>stage.clientWidth-39||y<48||y>stage.clientHeight-38;
 }
 function placeWalkTag(){
- if(!walkRequested||!walkPreview||walkPreview.disposed||currentRoom!=='study'||diary.open||letter.open||document.hidden){walkTag.hidden=true;return}
+ if(!walkRequested||!walkPreview||walkPreview.disposed||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden){walkTag.hidden=true;return}
  const avatar=groups['moonfeather-static'];if(!avatar){walkTag.hidden=true;return}
  camera.updateMatrixWorld();avatar.getWorldPosition(projection);projection.y+=1.48;projection.project(camera);
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
@@ -704,18 +770,18 @@ function placeWalkTag(){
 }
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
- locate(bathTag,b?returnDoor:bathDoor,2.75);bathTag.textContent=b?'返回书房':'前往浴室';bathTag.hidden=diary.open||letter.open;
+ locate(bathTag,b?returnDoor:bathDoor,2.75);bathTag.textContent=b?'返回书房':'前往浴室';bathTag.hidden=diary.open||letter.open||fieldbook.open;
  for(const [id,o] of bathActions){const el=document.querySelector(id);el.hidden=!b||(id!=='#curtain-tag'&&!curtainOpen);if(b){locate(el,o,id==='#curtain-tag'?2.94:id==='#shower-tag'?2.93:1.35,id==='#curtain-tag'?new THREE.Vector3(1.5,0,.68):null);el.setAttribute('aria-pressed',String(id==='#curtain-tag'?!curtainOpen:id==='#shower-tag'?showerOn:tubOn));}}
  if(b){tag.hidden=true;return;}
 
  camera.updateMatrixWorld();journal.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
  tag.style.left=x+'px';tag.style.top=y+'px';
- tag.hidden=diary.open||letter.open||x<25||x>stage.clientWidth-25||y<45||y>stage.clientHeight-28;
+ tag.hidden=diary.open||letter.open||fieldbook.open||x<25||x>stage.clientWidth-25||y<45||y>stage.clientHeight-28;
 }
 function feedback(text,x,y){
  clearTimeout(tipTimer);tip.textContent=text;tip.hidden=false;
@@ -726,7 +792,7 @@ function feedback(text,x,y){
 }
 let gazePreview=null,idlePreview=null,idleMount=null,facePreview=null,walkPreview=null,walkMount=null;
 const walkTag=document.querySelector('#walk-tag');walkTag.hidden=true;
-walkTag.addEventListener('click',()=>{if(!walkRequested||currentRoom!=='study'||diary.open||letter.open||!walkPreview)return;const r=walkTag.getBoundingClientRect();walkAction(r.left+r.width/2,r.top+r.height/2)});
+walkTag.addEventListener('click',()=>{if(!walkRequested||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||!walkPreview)return;const r=walkTag.getBoundingClientRect();walkAction(r.left+r.width/2,r.top+r.height/2)});
 const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked].filter(Boolean).length>1;
 const gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict;
 if(previewConflict){stage.dataset.avatarIdle='conflict-disabled';if(faceAsked)stage.dataset.avatarFace='conflict-disabled';if(walkAsked)stage.dataset.avatarWalk='conflict-disabled'}
@@ -744,6 +810,7 @@ canvas.addEventListener('pointercancel',()=>{down=null});
 canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)return;canvas.style.cursor=pick(e.clientX,e.clientY)?'pointer':'grab'});
 canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
+ if(diary.open||letter.open||fieldbook.open)return;
  const name=pick(e.clientX,e.clientY);
  if(name==='bath-door'){switchRoom('bath');return}
  if(name==='bath-return'){switchRoom('study');return}
@@ -761,6 +828,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='mail-letter'&&mailOpen){if(mailProgress>.96)showLetter();return}
  if(name==='mail'||name==='mail-letter'){setMailbox(!mailOpen);feedback(mailOpen?'邮筒 · 轻轻取出月牙信封':'邮筒 · 信件已收好',e.clientX,e.clientY);return}
  if(name==='plant'){feedback(beginPlantCare(),e.clientX,e.clientY);return}
+ if(name==='fieldbook'){showFieldbook();return}
  if(name==='diary'){showDiary();return}
  if(name==='lamp'){lampOn=!lampOn;updateLamp();feedback(lampOn?'小夜灯 · 已点亮':'小夜灯 · 已熄灭',e.clientX,e.clientY);return}
  if(descriptions[name])feedback(descriptions[name],e.clientX,e.clientY)
@@ -772,8 +840,8 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t);if((idleFrame||walkFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t);if((idleFrame||walkFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';if(walkRequested)stage.dataset.avatarWalk='static-fallback';console.warn('Static MoonFeather unavailable:',err.message);return null;});
+const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';if(walkRequested)stage.dataset.avatarWalk='static-fallback';console.warn('Static MoonFeather unavailable:',err.message);return null;});

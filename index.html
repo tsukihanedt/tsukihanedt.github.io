@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20261229-walkopt1"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20261229-fieldbook1"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
 <body><main class="shell">
 <header class="mast"><div class="identity"><span class="mark" aria-hidden="true">☾</span><div><p class="eyebrow"><span id="room-heading">TSUKIHANE / ROOM 01</span></p><h1>月羽的小窝<span> · </span><span id="room-title">月夜书房</span></h1></div></div><div class="status"><span></span><span id="time-label">夜间</span><span class="status-sep"></span><span>小龙的私人角落</span></div></header>
 <section class="room" id="stage" aria-label="可以旋转的三维房间">
@@ -12,6 +12,7 @@
   <button id="tub-tag" class="bath-tag bath-action" type="button" hidden>浴缸注排水</button>
   <button id="mail-tag" class="mail-tag" type="button" aria-label="打开邮筒并取出小屋明信片" aria-expanded="false" data-ready="false">☾ 邮筒</button>
   <button id="plant-tag" class="plant-tag" type="button" aria-label="给窗台小绿植浇水" hidden>给绿植浇水</button>
+  <button id="fieldbook-tag" class="fieldbook-tag" type="button" aria-label="打开窗边植物观察册" hidden>植物观察册</button>
   <button id="walk-tag" class="walk-tag" type="button" aria-label="原地走步动作预览（开始或停止）" aria-pressed="false" hidden>原地走步预览</button>
   <div id="object-tip" class="object-tip" aria-live="polite" hidden></div>
   <div class="loading" id="loading">正在布置小窝…</div>
@@ -40,4 +41,22 @@
     <div class="letter-footer"><span>小屋手写明信片 · room note</span><button id="letter-close" type="button">收好信 · 合上邮筒</button></div>
   </article>
 </dialog>
-<script type="module" src="room.js?v=20261229-walkopt1"></script></body></html>
+<dialog id="fieldbook" class="fieldbook" aria-labelledby="fieldbook-name" data-detail="none">
+ <header class="fieldbook-head"><div><p>WINDOW GARDEN / 01</p><h2 id="fieldbook-name">窗边植物观察册</h2></div><button id="fieldbook-close" type="button" aria-label="合上植物观察册">×</button></header>
+ <div class="fieldbook-spread">
+  <div class="field-specimen"><svg viewBox="0 0 230 260" aria-hidden="true">
+   <rect x="6" y="6" width="218" height="248" rx="8" fill="#f5ebcd" stroke="#c7cfb7" stroke-dasharray="3 4"/>
+   <path d="M113 218C112 189 116 129 119 39" stroke="#729582" stroke-width="6" stroke-linecap="round" fill="none"/>
+   <g class="field-leaf-outline"><path d="M119 193C16 167 33 79 119 34C191 81 214 155 119 193Z" fill="#87ac91" stroke="#5e8675" stroke-width="1.7"/></g>
+   <g class="field-veins" stroke="#e9eed0" stroke-linecap="round" stroke-width="2.5" fill="none"><path d="M119 202L119 47 M119 81L86 65 M119 81L147 68 M119 107L71 87 M119 107L165 85 M119 134L66 117 M119 134L172 115 M119 159L79 144 M119 159L160 143"/></g>
+   <g class="field-new-leaf"><path d="M117 219Q170 207 184 184" stroke="#66907d" stroke-width="3" fill="none"/><path d="M167 201Q156 154 192 158Q218 188 167 201Z" fill="#b4ca9b" stroke="#719785" stroke-width="1.2"/></g>
+   <g stroke-width="2.4" fill="none" stroke-dasharray="4 4" class="field-emphasis"><ellipse class="outline-emphasis" cx="118" cy="113" rx="80" ry="82"/><ellipse class="vein-emphasis" cx="119" cy="119" rx="26" ry="82"/><ellipse class="new-emphasis" cx="184" cy="183" rx="31" ry="31"/></g>
+   <text x="19" y="242" fill="#6b8878" font-family="Georgia,serif" font-size="10">FIG 01 · SCHEMATIC</text>
+  </svg><span>图案示意 · 窗台小绿植</span></div>
+  <section class="fieldbook-notes" aria-live="polite"><p class="field-eyebrow">观察记录</p><h3 id="field-detail-title">选择一处细节</h3><p id="field-detail-text">从叶片轮廓、叶脉到新叶，逐项观察窗边的绿意。每看完一处，册子上就多一枚小记号。</p>
+   <div class="fieldbook-options" role="group" aria-label="选择观察部位"><button id="field-detail-0" type="button" aria-pressed="false" data-seen="false">叶片</button><button id="field-detail-1" type="button" aria-pressed="false" data-seen="false">叶脉</button><button id="field-detail-2" type="button" aria-pressed="false" data-seen="false">新叶</button></div>
+   <div class="field-stamp-row"><span id="field-progress">已观察 0 / 3</span><span id="field-stamp" data-complete="false" aria-hidden="true">叶</span></div>
+  </section>
+ </div>
+</dialog>
+<script type="module" src="room.js?v=20261229-fieldbook1"></script></body></html>
