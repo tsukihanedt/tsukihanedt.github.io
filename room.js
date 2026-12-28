@@ -16,11 +16,11 @@ class SoftRenderer {
     const day=stage.classList.contains('day');const w=this.canvas.width,h=this.canvas.height,ctx=this.ctx;
     const camDir=new THREE.Vector3();camera.getWorldDirection(camDir);const viewProj=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const tris=[];let n=this.n,v=this.v,a=this.a,b=this.b;
-    scene.traverseVisible(o=>{if(!o.isMesh)return;const g=o.geometry,ps=g.attributes.position,uv=g.attributes.uv;if(!ps)return;
+    scene.traverseVisible(o=>{if(!o.isMesh)return;const g=o.geometry,ps=g.attributes.position,mat0=Array.isArray(o.material)?o.material[0]:o.material,channel=mat0?.map?.channel??0,uv=g.attributes[channel?'uv'+channel:'uv']??g.attributes.uv;if(!ps)return;
       const ind=g.index, count=ind?ind.count:ps.count, world=new Array(ps.count),proj=new Array(ps.count);
       for(let i=0;i<ps.count;i++){const q=new THREE.Vector3().fromBufferAttribute(ps,i).applyMatrix4(o.matrixWorld);world[i]=q; const r=q.clone().applyMatrix4(viewProj);proj[i]=[(r.x*.5+.5)*w,(.5-r.y*.5)*h,r.z];}
       for(let i=0;i<count;i+=3){const ai=ind?ind.getX(i):i,bi=ind?ind.getX(i+1):i+1,ci=ind?ind.getX(i+2):i+2;
-        a.subVectors(world[bi],world[ai]);b.subVectors(world[ci],world[ai]);n.crossVectors(a,b).normalize();let facing=n.dot(camDir);if(facing>=-.00001)continue;
+        a.subVectors(world[bi],world[ai]);b.subVectors(world[ci],world[ai]);n.crossVectors(a,b).normalize();let facing=n.dot(camDir);if(facing>=-.00001){if(mat0?.side!==THREE.DoubleSide)continue;n.negate();}
         const pp=[proj[ai],proj[bi],proj[ci]];if(pp.every(q=>q[0]<-4)||pp.every(q=>q[0]>w+4)||pp.every(q=>q[1]<-4)||pp.every(q=>q[1]>h+4))continue;
         const m=Array.isArray(o.material)?o.material[0]:o.material;if(!m||m.opacity===0)continue;
         const c=m.color?.getHex()??0xffffff;let shade=m.isMeshBasicMaterial?1:(.73+.29*Math.max(0,n.dot(this.light))+(day?.09:.0));
@@ -440,6 +440,7 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)retur
 canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  const name=pick(e.clientX,e.clientY);
+ if(name==='moonfeather-static'){feedback('月羽 · 静态站姿',e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
  if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
@@ -457,3 +458,7 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSiz
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
 let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
+
+// Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
+stage.dataset.avatar='static-loading';
+const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:scene,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';console.warn('Static MoonFeather unavailable:',err.message);return null;});
