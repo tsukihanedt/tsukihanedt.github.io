@@ -92,6 +92,14 @@ box(house,9.25,.2,.30,0,5.25,-4.02,0xf0e7f7,.04);box(house,.30,.2,8.22,-4.54,5.2
 box(house,9,.16,.11,0,.12,-3.86,C.woodDark,.02);box(house,.11,.16,8,-4.38,.12,0,C.woodDark,.02);
 box(house,9.02,.74,.10,0,.49,-3.87,0xd4c3e1,.035);box(house,.10,.74,7.96,-4.39,.49,0,0xe0cfde,.035);
 box(house,9.03,.075,.13,0,.89,-3.83,0xb5a1cc,.018);box(house,.13,.075,7.99,-4.35,.89,0,0xb5a1cc,.018);
+// Soft window illumination painted on existing floor, strictly coplanar with it.
+// Deliberately no new furniture footprint, collision or shader dependency.
+const windowFloorGlow=grp(null,-1.65,.047,-1.67,house);
+const glowDay=texture(340,400,(g,w,h)=>{g.clearRect(0,0,w,h);const glow=g.createRadialGradient(w*.52,h*.50,9,w*.52,h*.50,w*.46);glow.addColorStop(0,'rgba(255,242,200,.62)');glow.addColorStop(.65,'rgba(255,235,192,.27)');glow.addColorStop(1,'rgba(255,235,192,0)');g.fillStyle=glow;g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.25)';g.fillRect(w*.48,0,w*.035,h);g.fillRect(0,h*.46,w,h*.025);g.globalCompositeOperation='source-over';});
+const glowNight=texture(340,400,(g,w,h)=>{g.clearRect(0,0,w,h);const glow=g.createRadialGradient(w*.48,h*.43,0,w*.48,h*.43,w*.47);glow.addColorStop(0,'rgba(208,205,255,.38)');glow.addColorStop(.65,'rgba(207,195,252,.16)');glow.addColorStop(1,'rgba(207,195,252,0)');g.fillStyle=glow;g.fillRect(0,0,w,h);g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.28)';g.fillRect(w*.48,0,w*.025,h);g.fillRect(0,h*.46,w,h*.025);g.globalCompositeOperation='source-over';});
+const floorGlowMat=new THREE.MeshBasicMaterial({map:glowNight,transparent:true,depthWrite:false,opacity:.82});
+plane(windowFloorGlow,2.35,2.65,0,0,0,floorGlowMat,-Math.PI/2);
+
 // Night sky, moon and clear frame.
 const windowG=grp('window',-1.9,3.2,-3.83);const windowSize=[3.60,2.70];
 function skyTexture(day){return texture(768,576,(ctx,w,h)=>{
@@ -145,7 +153,7 @@ mesh(chimeBody,new THREE.ExtrudeGeometry(chimeMoon,{depth:.025,bevelEnabled:true
 for(const [i,x] of [-.10,.02,.14].entries()){const strand=grp(null,x,-.275,0,chimeBody),len=.14+.035*i;line(strand,[[0,0,0],[0,-len,0]],.005,0xd0ad80);const s=new THREE.Shape();for(let j=0;j<10;j++){const a=j*Math.PI/5+Math.PI/2,r=j%2?.025:.06;const px=Math.cos(a)*r,py=Math.sin(a)*r;j?s.lineTo(px,py):s.moveTo(px,py)}s.closePath();mesh(strand,new THREE.ExtrudeGeometry(s,{depth:.016,bevelEnabled:false,curveSegments:1}),i===1?0xe1c5ef:0xf6d6a0,0,-len,0)}
 let chimePulse=0,lastAmbientTick=-Infinity,lastClockKey='';
 function ringChime(){chimePulse=Date.now();stage.dataset.chime='sway';if(!prefersReduced)moonChime.rotation.z=.18;if(software)renderer.force=true;}
-function synchronizeSky(){skyStars.visible=!day;for(const {cloudMat,i} of cloudLayers){cloudMat.color.setHex(day?(i===1?0xfff6e9:0xf9f3f1):[0x4a415f,0x504463,0x514465][i]);cloudMat.opacity=1}if(software)renderer.force=true;}
+function synchronizeSky(){floorGlowMat.map=day?glowDay:glowNight;floorGlowMat.needsUpdate=true;skyStars.visible=!day;for(const {cloudMat,i} of cloudLayers){cloudMat.color.setHex(day?(i===1?0xfff6e9:0xf9f3f1):[0x4a415f,0x504463,0x514465][i]);cloudMat.opacity=1}if(software)renderer.force=true;}
 function updateAmbience(t,now=new Date(),force=false){
  // Canvas fallback avoids full-scene redraw on every animation frame. Real WebGL moves continuously.
  if(software&&!force&&t-lastAmbientTick<4500)return;
@@ -157,6 +165,7 @@ function updateAmbience(t,now=new Date(),force=false){
   stage.dataset.clock=now.toTimeString().slice(0,8);
  }
  const seconds=t*.001;
+ if(!prefersReduced||force){updateTeaSteam(seconds);windowFloorGlow.rotation.y=.04*Math.sin(seconds*.16);const elapsed=Math.max(0,(now.getTime()-chartPulse)/1000);starMapDial.rotation.z=elapsed<1.5?-.13*Math.exp(-elapsed*3):0;}else{windowFloorGlow.rotation.y=0;starMapDial.rotation.z=0;}
  if(!prefersReduced||force){
   for(const {cloud,x,y,amp,i} of cloudLayers){cloud.position.x=x+amp*Math.sin(seconds*.17+i*1.7);cloud.position.y=y+.018*Math.sin(seconds*.25+i);}
   for(const {star,m,i} of glitter){const strength=.5+.5*Math.sin(seconds*(.9+i*.055)+i*1.31);m.opacity=.38+.59*strength;star.scale.setScalar(.8+.35*strength);}
@@ -251,6 +260,37 @@ let laptopOn=true;
 const laptopOff=texture(128,72,(g,w,h)=>{const grad=g.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#252337');grad.addColorStop(1,'#4c435a');g.fillStyle=grad;g.fillRect(0,0,w,h);});
 function toggleLaptop(){laptopOn=!laptopOn;laptopScreenMaterial.map=laptopOn?screen:laptopOff;laptopScreenMaterial.needsUpdate=true;stage.dataset.laptop=laptopOn?'on':'off';if(software)renderer.force=true;}stage.dataset.laptop='on';
 box(desk,.45,.07,.30,.83,1.67,.40,0xc8bce2,.10);
+// A tiny celestial chart on its own stand, tucked beside the laptop (not on the walking route).
+// The three patterns are hand-authored decorative constellations, not a real sky location feed.
+const starMap=grp('star-map',-1.105,1.65,-.405,desk);
+box(starMap,.46,.058,.28,0,.023,0,0xc9a587,.03);
+box(starMap,.09,.43,.09,0,.24,-.07,C.woodDark,.02);
+const starMapDial=grp(null,0,.30,.025,starMap);starMapDial.rotation.x=-.12;
+const dialBack=cyl(starMapDial,.232,.232,.055,0,0,0,C.gold,28);dialBack.rotation.x=Math.PI/2;
+const constellations=[
+ {name:'MOON PATH',label:'月之小径',nodes:[[-.11,.07],[-.05,.12],[.035,.065],[.075,-.045],[.02,-.125]],edges:[[0,1],[1,2],[2,3],[3,4]]},
+ {name:'DRAGON',label:'小龙星座',nodes:[[-.13,-.035],[-.06,.09],[.01,.032],[.085,.11],[.12,-.013],[.06,-.10],[-.045,-.075]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]]},
+ {name:'LANTERN',label:'窗前小灯',nodes:[[0,.13],[-.08,.05],[-.075,-.095],[.075,-.095],[.08,.05],[0,-.14]],edges:[[0,1],[1,2],[2,3],[3,4],[4,0],[2,5],[5,3]]}
+];
+function drawStarMap(entry){return texture(384,384,(g,w,h)=>{
+ g.clearRect(0,0,w,h);g.save();g.beginPath();g.arc(w/2,h/2,w*.489,0,Math.PI*2);g.clip();
+ g.fillStyle='#33304e';g.fillRect(0,0,w,h);
+ for(const r of [w*.41,w*.31,w*.20]){g.strokeStyle='#82799e';g.lineWidth=2;g.beginPath();g.arc(w/2,h/2,r,0,Math.PI*2);g.stroke()}
+ g.strokeStyle='#a993bc';g.lineWidth=2;for(let i=0;i<12;i++){const a=i*Math.PI/6;g.beginPath();g.moveTo(w/2+Math.cos(a)*w*.38,h/2+Math.sin(a)*w*.38);g.lineTo(w/2+Math.cos(a)*w*.43,h/2+Math.sin(a)*w*.43);g.stroke()}
+ const pt=([x,y])=>[w/2+x/.44*w,h/2-y/.44*h];
+ for(let i=0;i<25;i++){const x=w*.19+((i*67)%67+w*.64*(.5+.5*Math.sin(i*2.91))),y=h*.19+h*.63*(.5+.5*Math.cos(i*3.07));g.fillStyle='#b8aacb';g.beginPath();g.arc(x,y,1.6,0,Math.PI*2);g.fill()}
+ g.strokeStyle='#dcc5e7';g.lineWidth=3;for(const [i,j] of entry.edges){const a=pt(entry.nodes[i]),b=pt(entry.nodes[j]);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
+ for(const n of entry.nodes){const a=pt(n);g.fillStyle='#f5d697';g.beginPath();g.arc(...a,6,0,Math.PI*2);g.fill()}
+ g.font='bold 19px Georgia';g.textAlign='center';g.fillStyle='#f3dfb5';g.fillText(entry.name,w/2,h*.92);g.restore();
+});}
+const chartTextures=constellations.map(drawStarMap);
+const chartMat=new THREE.MeshBasicMaterial({map:chartTextures[0],transparent:true,depthWrite:false});
+const chartFace=mesh(starMapDial,new THREE.CircleGeometry(.215,40),chartMat,0,0,.035);chartFace.castShadow=false;
+for(const x of [-.165,.165])sphere(starMap,.025,x,.095,.09,C.gold);
+let chartIndex=0,chartPulse=0;
+stage.dataset.starMap=constellations[0].name;
+function turnStarMap(){chartIndex=(chartIndex+1)%constellations.length;chartMat.map=chartTextures[chartIndex];chartMat.needsUpdate=true;stage.dataset.starMap=constellations[chartIndex].name;chartPulse=Date.now();if(!prefersReduced)starMapDial.rotation.z=-.13;if(software)renderer.force=true;return constellations[chartIndex].label;}
+
 // Desk lamp.
 const lamp=grp('lamp',1.10,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
 const shadeMat=mat(0xffe1bf,{emissive:0xf2b77c,emissiveIntensity:.20});
@@ -288,7 +328,9 @@ const tea=grp('tea',1.66,0,2.49);
 for(const x of [-.36,.36])for(const z of [-.28,.28])box(tea,.10,.44,.10,x,.24,z,0xb88d78,.026);box(tea,1.06,.15,.83,0,.52,0,0xe3c3ac,.12);
 const saucer=cyl(tea,.22,.20,.042,-.23,.617,.07,0xf6e6ef);cyl(tea,.14,.108,.22,-.23,.75,.07,0xc3addd);cyl(tea,.125,.125,.024,-.23,.87,.07,0x916e63);const handle=torus(tea,.080,.022,-.07,.765,.07,0xc6b2e1);handle.rotation.y=.0;
 cyl(tea,.23,.23,.040,.26,.618,-.02,0xffe9e0);for(let i=0;i<3;i++){const a=i*2.15;const cookie=cyl(tea,.085,.083,.046,.26+Math.sin(a)*.105,.663,-.02+Math.cos(a)*.095,0xd0a278,16);sphere(tea,.015,cookie.position.x+.018,.69,cookie.position.z+.013,0x765449);}
-const steam=grp(null,-.23,.92,.07,tea);for(let i=0;i<2;i++){const puff=line(steam,[[i*.055,0,.02],[.08+i*.05,.13,.03],[.03+i*.05,.27,.035]],.010,mat(0xf3e9fa,{transparent:true,opacity:.40}));puff.castShadow=false;}
+const steam=grp(null,-.23,.89,.07,tea),steamWisps=[];
+for(let i=0;i<3;i++){const wisp=grp(null,(i-1)*.032,0,0,steam),m=mat(0xf3e9fa,{transparent:true,opacity:.38,depthWrite:false});const puff=line(wisp,[[0,0,0],[.035,.06,.01],[.012,.12,.018],[-.015,.18,.02]],.012,m);puff.castShadow=false;puff.receiveShadow=false;steamWisps.push({wisp,m,i});}
+function updateTeaSteam(seconds){for(const {wisp,m,i} of steamWisps){const p=(seconds*.37+i/3)%1;wisp.position.y=.27*p;wisp.position.x=(i-1)*.032+.038*Math.sin(p*Math.PI*2+i);wisp.rotation.y=.1*Math.sin(seconds*.65+i);wisp.scale.setScalar(.7+.65*p);m.opacity=.48*Math.sin(p*Math.PI)*(1-.24*p)}}
 // Postal box and letters, beside bed.
 const mail=grp('mail',-.88,0,-2.34);box(mail,.83,1.06,.84,0,.57,0,C.wood,.045);box(mail,.95,.11,.94,0,1.12,0,0xe6c7af,.045);
 box(mail,.73,.29,.63,0,1.35,0,0xbba7dc,.06);const roof=cyl(mail,.33,.33,.72,0,1.52,0,0xbba7dc,28);roof.rotation.z=Math.PI/2;roof.scale.z=.95;
@@ -440,6 +482,7 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||down)retur
 canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  const name=pick(e.clientX,e.clientY);
+ if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){feedback('月羽 · 静态站姿',e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
@@ -457,7 +500,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();if(!prefersReduced){time=t/1000;steam.position.y=.92+.025*Math.sin(time*2);steam.rotation.y=.10*Math.sin(time*.8);}renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;updateAmbience(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}placeTag();renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
