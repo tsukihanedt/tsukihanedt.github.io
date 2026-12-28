@@ -52,3 +52,9 @@
 @media(max-width:700px){.mail-tag{min-height:44px;padding:8px 11px}.letter-paper{padding:19px 20px}.letter-paper h2{font-size:22px}.letter-paper>p{font-size:14px}.letter-footer{align-items:flex-end}.letter-footer span{max-width:90px}.letter-footer button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.letter[open]{animation:none}}
 
+
+/* Keyboard-only object-local control; pointer interactions use the actual 3D pot and watering can. */
+.plant-tag{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#f3faf0ed;color:#4c7268;border:1px solid white;border-radius:99px;padding:8px 12px;min-height:36px;box-shadow:0 4px 17px #617c6c20;font-size:12px;font-weight:700;white-space:nowrap}
+.plant-tag:not(:focus-visible){opacity:0;pointer-events:none}
+.plant-tag[hidden]{display:none}
+@media(max-width:700px){.plant-tag{min-height:44px}}

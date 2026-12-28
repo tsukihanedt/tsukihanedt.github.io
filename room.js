@@ -208,13 +208,87 @@ const leafPot=grp(null,0,0,0,sillPlant);
 cyl(leafPot,.165,.125,.245,0,.122,0,0xd5b4a4,18);
 cyl(leafPot,.179,.179,.048,0,.243,0,0xe9c4b3,18);
 cyl(leafPot,.219,.219,.035,0,.017,0,0xe4c6b8,18);
-cyl(leafPot,.147,.147,.022,0,.268,0,0x866e62,18);
+const sillSoilMat=mat(0x866e62,{roughness:.9});
+const sillSoil=cyl(leafPot,.147,.147,.022,0,.268,0,sillSoilMat,18);
+const sillLeaves=[];
 for(let i=0;i<6;i++){
  const a=i*2.39996,h=.35+(i%3)*.045,dx=Math.cos(a),dz=Math.sin(a);
  line(leafPot,[[0,.27,0],[dx*.06,.40,dz*.06],[dx*.13,h+.18,dz*.13]],.013,0x6a947e);
  const leaf=sphere(leafPot,.145,dx*.14,h+.20,dz*.14,i%2?0x97bca2:0x6a9d86,.49,1.16,.35);
  leaf.rotation.z=-dx*.75;leaf.rotation.x=dz*.75;
+ sillLeaves.push({leaf,rx:leaf.rotation.x,rz:leaf.rotation.z});
 }
+
+// Moonlit garden detail: small sage metal watering can rests on the existing sill.
+// It tips toward the soil under the leaves, with actual local 3D droplets and no floor footprint.
+const sillCan=grp(null,.56,.012,.02,sillPlant);
+cyl(sillCan,.122,.138,.226,0,.116,0,0x91afa9,18);
+cyl(sillCan,.084,.112,.036,0,.237,0,0xb4c7b7,18);
+cyl(sillCan,.070,.070,.007,0,.259,0,0x617a79,18);
+const canHandle=torus(sillCan,.102,.019,.137,.143,0,0xc8b89d);canHandle.scale.set(.86,1,1);
+line(sillCan,[[-.09,.113,0],[-.17,.142,0],[-.23,.201,0],[-.29,.245,0]],.028,0x8eaaa8);
+const canTip=cyl(sillCan,.042,.028,.030,-.29,.245,0,0xd7c5a6,12);canTip.rotation.z=Math.PI*.67;
+const canNozzle=new THREE.Vector3(-.298,.25,0);
+const sillDrops=grp(null,0,0,0,sillPlant),sillDropMeshes=[];
+for(let i=0;i<7;i++){
+ const d=sphere(sillDrops,.014,0,0,0,mat(0xbdebf1,{roughness:.22}),.82,1.55,.82);d.castShadow=false;d.receiveShadow=false;sillDropMeshes.push(d);
+}
+sillDrops.visible=false;
+const drySoil=new THREE.Color(0x866e62),wetSoil=new THREE.Color(0x4f433d);
+const soilSip=new THREE.Vector3(.084,.281,.088);
+let plantStart=-1,plantWetUntil=0,plantLastPaint=-Infinity;
+stage.dataset.plantCare='dry';
+function setPlantCareState(state){
+ if(stage.dataset.plantCare!==state)stage.dataset.plantCare=state;
+ const text=state==='watering'?'正在给窗台绿植浇水':state==='watered'?'窗台绿植的土壤还湿润':'给窗台小绿植浇水';
+ plantTag.setAttribute('aria-label',text);
+ plantTag.textContent=state==='watering'?'正在浇水':state==='watered'?'土壤湿润':'给绿植浇水';
+}
+function posePlantCare(p,moisture=null){
+ const lift=THREE.MathUtils.smoothstep(p,0,.29)*(1-THREE.MathUtils.smoothstep(p,.76,1));
+ const tilt=THREE.MathUtils.smoothstep(p,.22,.38)*(1-THREE.MathUtils.smoothstep(p,.72,.94));
+ sillCan.position.set(.56-.06*lift,.012+.378*lift,.02+.11*lift);sillCan.rotation.z=.70*tilt;
+ sillCan.updateMatrix();
+ sillDrops.visible=p>=.385&&p<=.72;
+ if(sillDrops.visible){
+  const origin=canNozzle.clone().applyMatrix4(sillCan.matrix);
+  for(const [i,d] of sillDropMeshes.entries()){
+   const f=(p*9+i/sillDropMeshes.length)%1;
+   d.position.copy(origin).lerp(soilSip,f);
+   d.position.z+=.012*Math.sin(f*Math.PI)*(i%2?1:-1);
+  }
+ }
+ const damp=moisture===null?THREE.MathUtils.smoothstep(p,.44,.75):moisture;
+ sillSoilMat.color.copy(drySoil).lerp(wetSoil,damp);
+ const leafRipple=(p>.46&&p<.94)?Math.sin((p-.46)*Math.PI/.48)*.067*Math.sin((p-.46)*22):0;
+ for(const [i,{leaf,rx,rz}] of sillLeaves.entries()){leaf.rotation.x=rx+leafRipple*Math.cos(i*1.2);leaf.rotation.z=rz+leafRipple*Math.sin(i*1.2);}
+}
+function finishPlantCare(now){
+ plantStart=-1;plantWetUntil=now+90000;posePlantCare(1,1);setPlantCareState('watered');
+ if(software&&currentRoom==='study')renderer.force=true;
+}
+function beginPlantCare(){
+ const now=performance.now();
+ if(plantStart>=0)return '小绿植 · 正在慢慢喝水';
+ if(plantWetUntil>now)return '小绿植 · 土还湿润，先别多浇';
+ if(prefersReduced){finishPlantCare(now);return '小绿植 · 已喝饱一小口水'}
+ plantStart=now;plantLastPaint=-Infinity;posePlantCare(0,0);setPlantCareState('watering');
+ if(software)renderer.force=true;
+ return '小绿植 · 浇一点水，慢慢长大';
+}
+function advancePlantCare(t){
+ if(plantStart>=0){
+  const p=Math.max(0,Math.min(1,(t-plantStart)/2900));
+  if(p>=1){finishPlantCare(t);return;}
+  if(software&&t-plantLastPaint<200)return;
+  plantLastPaint=t;posePlantCare(p);
+  if(software&&currentRoom==='study')renderer.force=true;
+ }else if(plantWetUntil>0&&t>=plantWetUntil){
+  plantWetUntil=0;posePlantCare(0,0);setPlantCareState('dry');
+  if(software&&currentRoom==='study')renderer.force=true;
+ }
+}
+
 // Bed, pillow and duvet.
 const bed=grp(null,-2.63,0,1.76);
 for(const x of [-1.09,1.09])for(const z of [-1.63,1.63])box(bed,.18,.28,.18,x,.17,z,C.woodDark,.04);
@@ -548,6 +622,14 @@ const descriptions={
 const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#object-tip');
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
+
+const plantTag=document.querySelector('#plant-tag');
+plantTag.addEventListener('click',()=>{
+ if(currentRoom!=='study'||diary.open||letter.open)return;
+ const r=plantTag.getBoundingClientRect();
+ feedback(beginPlantCare(),r.left+r.width/2,r.top+r.height/2);
+});
+
 function showLetter(){
  if(!mailOpen){setMailbox(true);return;}
  if(mailProgress<.96||letter.open||diary.open)return;
@@ -603,8 +685,15 @@ function placeMailTag(){
  mailTag.setAttribute('aria-expanded',String(mailOpen));
  mailTag.textContent=mailOpen?'☾ 取信':'☾ 邮筒';
 }
+
+function placePlantTag(){
+ camera.updateMatrixWorld();sillPlant.getWorldPosition(projection);projection.y+=.80;projection.project(camera);
+ const px=(projection.x*.5+.5)*stage.clientWidth,py=(.5-projection.y*.5)*stage.clientHeight;
+ plantTag.style.left=px+'px';plantTag.style.top=py+'px';
+ plantTag.hidden=currentRoom!=='study'||diary.open||letter.open||px<42||px>stage.clientWidth-42||py<55||py>stage.clientHeight-45;
+}
 function placeTag(){
- placeMailTag();
+ placeMailTag();placePlantTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -658,6 +747,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);return}
  if(name==='mail-letter'&&mailOpen){if(mailProgress>.96)showLetter();return}
  if(name==='mail'||name==='mail-letter'){setMailbox(!mailOpen);feedback(mailOpen?'邮筒 · 轻轻取出月牙信封':'邮筒 · 信件已收好',e.clientX,e.clientY);return}
+ if(name==='plant'){feedback(beginPlantCare(),e.clientX,e.clientY);return}
  if(name==='diary'){showDiary();return}
  if(name==='lamp'){lampOn=!lampOn;updateLamp();feedback(lampOn?'小夜灯 · 已点亮':'小夜灯 · 已熄灭',e.clientX,e.clientY);return}
  if(descriptions[name])feedback(descriptions[name],e.clientX,e.clientY)
@@ -669,7 +759,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);if(idleFrame&&software){const started=performance.now();renderer.render(scene,camera);idlePreview.afterRender(performance.now()-started)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
