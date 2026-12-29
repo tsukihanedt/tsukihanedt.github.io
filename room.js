@@ -394,7 +394,75 @@ for(let i=0;i<24;i++){const a=(i+.5)*Math.PI*2/24;const x=Math.cos(a),z=Math.sin
 const pouf=grp(null,2.95,0,1.67);cyl(pouf,.84,.78,.27,0,.20,0,0xa18abd,48);sphere(pouf,.85,0,.41,0,0xc8b2e4,1,.51,.97);sphere(pouf,.45,-.16,.78,-.23,0xdcd0ef,1,.55,.83);
 // Desk area, workstation.
 const desk=grp('desk',2.1,0,-2.76);for(const x of [-1.24,1.24])for(const z of [-.49,.49])box(desk,.13,1.46,.13,x,.77,z,C.woodDark,.032);box(desk,2.91,.17,1.34,0,1.55,0,0xe2c6ab,.065);box(desk,2.62,.085,1.11,0,1.434,0,0xa98475,.026);
-box(desk,.66,.41,1.12,-.96,1.24,.02,0xd1ac95,.04);box(desk,.58,.28,.065,-.96,1.26,.61,0xddbda3,.025);box(desk,.24,.044,.078,-.96,1.29,.66,C.gold,.012);
+// Hollow desk-side cabinet and real push/pull drawer; closed shape occupies the
+// existing cabinet slot. Every stationery piece travels rigidly with the tray.
+const drawerCase=grp(null,-.96,1.24,.02,desk);
+const drawerShell=[
+ box(drawerCase,.056,.41,1.12,-.302,0,0,0xd1ac95,.016),
+ box(drawerCase,.056,.41,1.12,.302,0,0,0xd1ac95,.016),
+ box(drawerCase,.55,.044,1.12,0,-.183,0,0xb08372,.012),
+ box(drawerCase,.55,.040,1.12,0,.185,0,0xd1ac95,.012),
+ box(drawerCase,.55,.322,.044,0,.0,-.538,0x966f64,.012)
+];
+const drawer=grp('desk-drawer',-.96,1.24,.02,desk),drawerTravel=.56;
+// Actual shallow wooden tray; its two sides and handmade divider are visible.
+const drawerTray=[
+ box(drawer,.46,.034,1.067,.025,-.136,.0315,0xefceae,.008),
+ box(drawer,.028,.184,1.056,-.191,-.030,.026,0xd4ac92,.009),
+ box(drawer,.028,.184,1.056,.241,-.030,.026,0xd4ac92,.009),
+ box(drawer,.404,.184,.026,.025,-.030,-.488,0xd4ac92,.008),
+ box(drawer,.404,.059,.024,.025,-.086,.078,0xc9a386,.008),
+ box(drawer,.404,.184,.026,.025,-.030,.545,0xd4ac92,.008),
+ box(drawer,.58,.28,.065,0,.02,.59,0xddbda3,.025)
+];
+const drawerFront=drawerTray[drawerTray.length-1];
+const drawerHandle=box(drawer,.24,.044,.078,0,.05,.64,C.gold,.012);
+// Small lavender notebook, cream page block, moon badge on its cover.
+const drawerPad=grp(null,-.052,-.1085,.333,drawer);
+box(drawerPad,.232,.021,.272,0,0,0,0x907bb6,.008);
+box(drawerPad,.218,.029,.258,0,.022,0,0xf9efdf,.008);
+box(drawerPad,.236,.015,.276,0,.042,0,0xc6b3e1,.006);
+box(drawerPad,.017,.056,.276,-.111,.021,0,0x917db6,.004);
+const padMoonShape=new THREE.Shape();
+padMoonShape.moveTo(.021,-.039);padMoonShape.bezierCurveTo(-.050,-.058,-.052,.030,.021,.039);
+padMoonShape.bezierCurveTo(-.018,.018,-.018,-.024,.021,-.039);
+const padMoon=mesh(drawerPad,new THREE.ShapeGeometry(padMoonShape,12),new THREE.MeshBasicMaterial({color:0xffefc9,side:THREE.DoubleSide}),0,.050,0);padMoon.rotation.x=-Math.PI/2;
+// Two real miniature pencils with separate tips and erasers, lying in a channel.
+const drawerPencils=grp(null,.131,-.1035,.319,drawer);
+for(const [x,c] of [[-.025,0x95bfa5],[.035,0xd4a2c8]]){
+ const pen=cyl(drawerPencils,.015,.015,.238,x,0,0,c,8);pen.rotation.x=Math.PI/2;
+ const sharpened=cyl(drawerPencils,.003,.015,.038,x,0,.138,0xe7c49d,8);sharpened.rotation.x=Math.PI/2;
+ const eraser=cyl(drawerPencils,.015,.015,.032,x,0,-.135,0xf2dccb,8);eraser.rotation.x=Math.PI/2;
+}
+// A tiny gold paper clip holds the blank notes left in the back compartment.
+const drawerNote=grp(null,0,-.101,-.164,drawer);
+box(drawerNote,.31,.038,.24,0,0,0,0xfff0dc,.005);
+for(let i=0;i<3;i++)box(drawerNote,.27,.0015,.007,-.006,.020,-.060+i*.049,0xd7c6ba,0);
+const drawerClip=torus(drawerNote,.039,.006,.090,.030,.059,C.gold);drawerClip.rotation.x=-Math.PI/2;drawerClip.scale.set(.68,1.20,1);
+const drawerMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let drawerProgress=0,drawerStart=null,drawerFrom=0,drawerTarget=0,drawerLastPaint=-Infinity;
+stage.dataset.drawer='closed';
+function applyDrawer(p){drawerProgress=p;drawer.position.z=.02+p*drawerTravel;if(software)renderer.force=true;}
+function settleDrawer(){
+ if(drawerStart===null)return;
+ drawerStart=null;applyDrawer(drawerTarget);stage.dataset.drawer=drawerTarget?'open':'closed';
+}
+function drawerPose(t,force=false){
+ if(drawerStart===null)return;
+ const elapsed=Math.max(0,t-drawerStart);
+ if(elapsed>=700||drawerMotion.matches){settleDrawer();return;}
+ if(software&&!force&&t-drawerLastPaint<85)return;
+ drawerLastPaint=t;const u=elapsed/700;applyDrawer(THREE.MathUtils.lerp(drawerFrom,drawerTarget,u*u*(3-2*u)));
+}
+function toggleDrawer(){
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return '';
+ const t=performance.now();drawerPose(t,true);
+ if(drawerStart!==null)return '书桌抽屉 · 慢慢推拉中';
+ drawerFrom=drawerProgress;drawerTarget=drawerProgress===0?1:0;drawerStart=t;drawerLastPaint=-Infinity;
+ stage.dataset.drawer=drawerTarget?'opening':'closing';drawerPose(t,true);
+ return drawerTarget?'书桌抽屉 · 文具都收在这里':'书桌抽屉 · 已收好';
+}
+drawerMotion.addEventListener('change',()=>{drawerPose(performance.now(),true);});
 box(desk,1.45,.045,.93,-.08,1.672,.04,0x726779,.03);box(desk,1.35,.038,.48,-.08,1.713,.18,0x9184a4,.024);
 for(let ix=0;ix<10;ix++)for(let iz=0;iz<3;iz++)box(desk,.103,.022,.095,-.63+ix*.122,1.744,.02+iz*.117,0xe7dff0,.012);
 const laptop=grp('laptop',-.08,1.706,-.43,desk);laptop.rotation.x=-.17;box(laptop,1.46,.90,.055,0,.44,0,0x756d8e,.042);box(laptop,1.35,.79,.014,0,.44,.035,0x262940,.021);
@@ -1016,7 +1084,7 @@ function advanceBath(t){washPose(t);towelPose(t);let dest=curtainOpen?1:0;if(Mat
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b)settleTowel();if(b)settleOrrery();room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b)settleTowel();if(b){settleOrrery();settleDrawer();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1036,7 +1104,7 @@ const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector(
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
 const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();}placeWashTag();placeTeaTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();}placeWashTag();placeTeaTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1252,9 +1320,9 @@ function pick(clientX,clientY){
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
    return q?.userData.item??null;
   }
-  if(p?.userData.item==='tea-cup'||p?.userData.item==='orrery'){
-   // Do not accept a hidden cup through the table, chair, avatar, etc.
-   // For the cup only, return the nearest actually visible scene item's ancestor.
+  if(p?.userData.item==='tea-cup'||p?.userData.item==='orrery'||p?.userData.item==='desk-drawer'){
+   // Do not accept a hidden object through the table, chair, avatar, etc.
+   // Return the nearest actually visible scene item's ancestor.
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
    return q?.userData.item??null;
@@ -1298,6 +1366,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
+ if(name==='desk-drawer'){const note=toggleDrawer();if(note)feedback(note,e.clientX,e.clientY);return}
  if(name==='orrery'){const note=windOrrery();if(note)feedback(note,e.clientX,e.clientY);return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(tailRequested){tailAction(e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
@@ -1322,7 +1391,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
