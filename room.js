@@ -741,6 +741,68 @@ const bedArt=grp(null,-4.33,3.0,2.35);
 box(bedArt,.07,.83,.68,0,0,0,C.wood,.035);
 const bedArtTex=texture(256,320,(g,w,h)=>{g.fillStyle='#f8e8ed';g.fillRect(0,0,w,h);g.fillStyle='#baa0d4';g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?46:98;const x=w/2+Math.cos(a)*r,y=h*.46+Math.sin(a)*r;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fill();g.fillStyle='#9b86b5';g.font='16px Georgia';g.textAlign='center';g.fillText('GOOD NIGHT',w/2,h*.84);});
 plane(bedArt,.58,.72,.045,0,0,tMat(bedArtTex),0,Math.PI/2);
+// Tiny wall-mounted orrery above the bedtime picture: three concentric brass tracks,
+// moon beads and enamel stars. No floor footprint, no ambient audio or modal.
+// Every tap winds one third-turn of the outer orbit; the inner gears turn twice as fast.
+const orrery=grp('orrery',-4.25,4.16,2.35);
+orrery.rotation.y=Math.PI/2;
+const orreryIvory=mat(0xf4e7e8,{roughness:.82});
+const orreryBrass=mat(0xc89865,{roughness:.56,metalness:.14});
+const orreryMount=cyl(orrery,.18,.18,.18,0,0,-.09,0xc3a6af,20);orreryMount.rotation.x=Math.PI/2;
+const orreryDial=cyl(orrery,.61,.61,.07,0,0,0,0xc3a6af,36);orreryDial.rotation.x=Math.PI/2;
+const orreryFace=cyl(orrery,.575,.575,.024,0,0,.044,0x5a5079,36);orreryFace.rotation.x=Math.PI/2;
+torus(orrery,.588,.016,0,0,.061,orreryBrass);
+for(const r of [.21,.35,.49])torus(orrery,r,.008,0,0,.062,orreryBrass);
+for(let i=0;i<12;i++){
+ const a=i*Math.PI/6;const tick=box(orrery,.014,.034,.012,Math.sin(a)*.547,Math.cos(a)*.547,.062,orreryIvory,.004);tick.rotation.z=-a;
+}
+const hubStarShape=new THREE.Shape();
+for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.061:.126,x=r*Math.cos(a),y=r*Math.sin(a);i?hubStarShape.lineTo(x,y):hubStarShape.moveTo(x,y);}
+hubStarShape.closePath();
+const orreryHub=grp(null,0,0,.10,orrery);
+const windingStar=mesh(orreryHub,new THREE.ExtrudeGeometry(hubStarShape,{depth:.028,bevelEnabled:true,bevelSize:.006,bevelThickness:.006,bevelSegments:1,steps:1,curveSegments:4}),0xf7d9a4,0,0,0);
+const orreryRotors=[];
+for(const [r,initial,direction,color] of [[.21,.5,2,0xe9cfed],[.35,2.8,-1,0x97bea9],[.49,4.5,1,0xe8bd92]]){
+ const rotor=grp(null,0,0,.09,orrery);
+ // Rod reaches the ball from centre; the distinct z-height separates gear arms.
+ const pos=orreryRotors.length;rotor.position.z+=.034*pos;
+ const arm=box(rotor,.018,r,.016,0,r/2,0,orreryBrass,.004);
+ const bead=sphere(rotor,pos===2?.059:.047,0,r,.023,color);
+ if(pos===2){const ring=torus(rotor,.078,.009,0,r,.023,orreryIvory);ring.rotation.set(.73,.23,-.20);}
+ if(pos===0){const moon=sphere(rotor,.018,.077,r+.005,.022,0xf9efeb);}
+ rotor.rotation.z=initial;orreryRotors.push({rotor,r,initial,direction});
+}
+const orreryMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let orreryIndex=0,orreryStart=null,orreryLastPaint=-Infinity,orreryProgress=0;
+stage.dataset.orrery='rest';stage.dataset.orreryIndex='0';
+function applyOrrery(p){
+ orreryProgress=p;
+ const turn=(orreryIndex+p)*Math.PI*2/3;
+ for(const {rotor,initial,direction} of orreryRotors)rotor.rotation.z=initial+direction*turn;
+ orreryHub.rotation.z=-turn*3;
+}
+function settleOrrery(){
+ if(orreryStart===null)return;
+ orreryIndex=(orreryIndex+1)%3;orreryStart=null;applyOrrery(0);
+ stage.dataset.orrery='rest';stage.dataset.orreryIndex=String(orreryIndex);if(software)renderer.force=true;
+}
+function orreryPose(t,force=false){
+ if(orreryStart===null)return;
+ const elapsed=Math.max(0,t-orreryStart);
+ if(elapsed>=3600||orreryMotion.matches){settleOrrery();return;}
+ if(software&&!force&&t-orreryLastPaint<115)return;
+ orreryLastPaint=t;
+ const u=elapsed/3600;applyOrrery(u*u*(3-2*u));
+ if(software)renderer.force=true;
+}
+function windOrrery(){
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return '';
+ const t=performance.now();orreryPose(t,true);
+ if(orreryStart!==null)return '星轨仪 · 齿轮正在慢慢转';
+ orreryStart=t;orreryLastPaint=-Infinity;stage.dataset.orrery='turning';orreryPose(t,true);
+ return '星轨仪 · 转动一格星轨';
+}
+
 // A narrow threshold at the cutaway front suggests a future passage; it adds
 // no tall obstacle or false door interaction, and is outside the verified route.
 const threshold=grp(null,-.20,.045,3.88);
@@ -874,7 +936,7 @@ function advanceBath(t){washPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtain
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(b)settleOrrery();room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -894,7 +956,7 @@ const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector(
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
 const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);placeWashTag();placeTeaTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden)settleOrrery();placeWashTag();placeTeaTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1110,7 +1172,7 @@ function pick(clientX,clientY){
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
    return q?.userData.item??null;
   }
-  if(p?.userData.item==='tea-cup'){
+  if(p?.userData.item==='tea-cup'||p?.userData.item==='orrery'){
    // Do not accept a hidden cup through the table, chair, avatar, etc.
    // For the cup only, return the nearest actually visible scene item's ancestor.
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
@@ -1155,6 +1217,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
+ if(name==='orrery'){const note=windOrrery();if(note)feedback(note,e.clientX,e.clientY);return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(tailRequested){tailAction(e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
@@ -1178,7 +1241,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
