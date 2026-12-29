@@ -89,3 +89,7 @@
 .crane-tag{position:absolute;z-index:5;transform:translate(-50%,-100%);opacity:0;pointer-events:none;padding:5px 10px;border-radius:999px;background:#fff7ee;color:#624f8b;border:1px solid #d6c5e7;font:inherit;font-size:.73rem;white-space:nowrap}
 .crane-tag:focus-visible{opacity:1;pointer-events:auto;outline:2px solid #8b76c5;outline-offset:2px}
 .crane-tag[hidden]{display:none}
+
+.tea-tag{position:absolute;z-index:5;transform:translate(-50%,-100%);opacity:0;pointer-events:none;padding:5px 10px;border-radius:999px;background:#fff7ee;color:#624f8b;border:1px solid #d6c5e7;font:inherit;font-size:.73rem;white-space:nowrap}
+.tea-tag:focus-visible{opacity:1;pointer-events:auto;outline:2px solid #8b76c5;outline-offset:2px}
+.tea-tag[hidden]{display:none}

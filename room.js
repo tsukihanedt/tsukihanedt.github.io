@@ -564,11 +564,56 @@ plant(house,4.03,.05,-.68,1.55); // Keep the new bathroom doorway unobstructed.
 // Low tea table and tea set.
 const tea=grp('tea',1.66,0,2.49);
 for(const x of [-.36,.36])for(const z of [-.28,.28])box(tea,.10,.44,.10,x,.24,z,0xb88d78,.026);box(tea,1.06,.15,.83,0,.52,0,0xe3c3ac,.12);
-const saucer=cyl(tea,.22,.20,.042,-.23,.617,.07,0xf6e6ef);cyl(tea,.14,.108,.22,-.23,.75,.07,0xc3addd);cyl(tea,.125,.125,.024,-.23,.87,.07,0x916e63);const handle=torus(tea,.080,.022,-.07,.765,.07,0xc6b2e1);handle.rotation.y=.0;
+const saucer=cyl(tea,.22,.20,.042,-.23,.617,.07,0xf6e6ef);
+// The tea ritual changes only the existing cup: a ceramic shell and variable
+// meniscus inside its real cavity. One click takes a sip; an empty cup refills.
+const teaCup=grp('tea-cup',-.23,.75,.07,tea);
+const teaProfile=[[0,-.11],[.095,-.11],[.108,-.102],[.14,.095],[.14,.105],[.135,.11],[.124,.11],[.121,.105],[.118,.096],[.096,-.083],[0,-.083]];
+const cupSegments=32;
+const teaShell=mesh(teaCup,new THREE.LatheGeometry(teaProfile.map(v=>new THREE.Vector2(...v)),cupSegments),mat(0xc3addd,{roughness:.62}));
+const teaHandle=torus(teaCup,.080,.022,.16,.015,0,0xc6b2e1);teaHandle.rotation.y=0;
+const teaLiquidMat=mat(0x916e63,{roughness:.52});
+const teaLiquid=mesh(teaCup,new THREE.CircleGeometry(1,cupSegments),teaLiquidMat);teaLiquid.rotation.x=-Math.PI/2;teaLiquid.castShadow=false;
+const teaMin=-.083,teaFillMax=.078,teaRI=.096,teaSlope=(.118-.096)/(.096-teaMin),teaDepth=teaFillMax-teaMin;
+function teaVolume(h){return teaRI*teaRI*h+teaRI*teaSlope*h*h+teaSlope*teaSlope*h*h*h/3;}
+function teaHeight(fill){
+ const target=teaVolume(teaDepth)*Math.max(0,Math.min(1,fill));let lo=0,hi=teaDepth;
+ for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(teaVolume(mid)<target)lo=mid;else hi=mid}
+ return (lo+hi)/2;
+}
+let teaSteamReady=false,teaPortions=3,teaVisual=1,teaFrom=1,teaMotionStart=null,teaLastPaint=-Infinity;
+const teaMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function teaApply(fill){
+ teaVisual=Math.max(0,Math.min(1,fill));const h=teaHeight(teaVisual),r=teaRI+teaSlope*h-.001;
+ teaLiquid.position.y=teaMin+h;teaLiquid.scale.set(r,r,1);
+ teaLiquid.visible=teaVisual>0.0001;
+ if(teaSteamReady)updateTeaSteam(teaMotion.matches?0:performance.now()*.001);
+ teaLiquidMat.color.setHex(0x916e63);
+ if(software&&(!teaSteamReady||(currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open)))renderer.force=true;
+}
+function teaPose(t,force=false){
+ if(teaMotionStart===null)return;
+ const elapsed=Math.max(0,t-teaMotionStart),reduced=teaMotion.matches;
+ if(software&&!force&&elapsed<360&&!reduced&&t-teaLastPaint<120)return;
+ teaLastPaint=t;const f=reduced?1:Math.min(1,elapsed/360),ease=f*f*(3-2*f);
+ teaApply(teaFrom+(teaPortions/3-teaFrom)*ease);
+ if(f===1){teaMotionStart=null;stage.dataset.teaState=teaPortions?'ready':'empty'}
+}
+function sipTea(){
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return null;
+ const now=performance.now();teaPose(now,true);
+ if(teaMotionStart!==null)return '茶杯 · 稍等，茶汤正在平静下来';
+ const refill=teaPortions===0;teaFrom=teaVisual;teaPortions=refill?3:teaPortions-1;
+ stage.dataset.teaPortions=String(teaPortions);
+ teaMotionStart=now;teaLastPaint=-Infinity;stage.dataset.teaState='changing';teaPose(now,true);
+ return refill?'茶杯 · 续上一杯暖茶':teaPortions?'茶杯 · 小口暖茶，还剩 '+teaPortions+' / 3':'茶杯 · 喝完啦，再轻点可以续杯';
+}
+teaApply(1);stage.dataset.teaState='ready';stage.dataset.teaPortions='3';
 cyl(tea,.23,.23,.040,.26,.618,-.02,0xffe9e0);for(let i=0;i<3;i++){const a=i*2.15;const cookie=cyl(tea,.085,.083,.046,.26+Math.sin(a)*.105,.663,-.02+Math.cos(a)*.095,0xd0a278,16);sphere(tea,.015,cookie.position.x+.018,.69,cookie.position.z+.013,0x765449);}
-const steam=grp(null,-.23,.89,.07,tea),steamWisps=[];
-for(let i=0;i<3;i++){const wisp=grp(null,(i-1)*.032,0,0,steam),m=mat(0xf3e9fa,{transparent:true,opacity:.38,depthWrite:false});const puff=line(wisp,[[0,0,0],[.035,.06,.01],[.012,.12,.018],[-.015,.18,.02]],.012,m);puff.castShadow=false;puff.receiveShadow=false;steamWisps.push({wisp,m,i});}
-function updateTeaSteam(seconds){for(const {wisp,m,i} of steamWisps){const p=(seconds*.37+i/3)%1;wisp.position.y=.27*p;wisp.position.x=(i-1)*.032+.038*Math.sin(p*Math.PI*2+i);wisp.rotation.y=.1*Math.sin(seconds*.65+i);wisp.scale.setScalar(.7+.65*p);m.opacity=.48*Math.sin(p*Math.PI)*(1-.24*p)}}
+const steam=grp(null,0,.14,0,teaCup),steamWisps=[];
+for(let i=0;i<3;i++){const wisp=grp(null,(i-1)*.032,0,0,steam),m=mat(0xf3e9fa,{transparent:true,opacity:.38,depthWrite:false});const puff=line(wisp,[[0,0,0],[.035,.06,.01],[.012,.12,.018],[-.015,.18,.02]],.012,m);puff.castShadow=false;puff.receiveShadow=false;puff.raycast=()=>{};steamWisps.push({wisp,m,i});}
+teaSteamReady=true;
+function updateTeaSteam(seconds){if(teaMotion.matches)seconds=0;steam.visible=teaVisual>.0001;for(const {wisp,m,i} of steamWisps){const p=(seconds*.37+i/3)%1;wisp.position.y=.27*p;wisp.position.x=(i-1)*.032+.038*Math.sin(p*Math.PI*2+i);wisp.rotation.y=.1*Math.sin(seconds*.65+i);wisp.scale.setScalar(.7+.65*p);m.opacity=.48*Math.sin(p*Math.PI)*(1-.24*p)*Math.sqrt(teaVisual)}}
 // Working mailbox: hollow body, actual hinged door and a removable paper envelope.
 // All added geometry stays above the existing stand; no new floor obstacle.
 const mail=grp('mail',-.88,0,-2.34);
@@ -769,7 +814,7 @@ function advanceBath(t){let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-des
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -787,10 +832,11 @@ const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#obje
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
-const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag');
+const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag');
 document.addEventListener('visibilitychange',()=>{
+ placeTeaTag();
  if(!document.hidden&&currentRoom==='study'){
-  sandPose(performance.now(),true);cranePose(performance.now(),true);placeSandTag();placeCraneTag();if(software)renderer.force=true;
+  sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
 });
 sandTag.addEventListener('click',()=>{
@@ -803,6 +849,8 @@ craneTag.addEventListener('click',()=>{
  const r=craneTag.getBoundingClientRect(),note=beginCrane();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeCraneTag();
 });
 
+teaTag.addEventListener('click',()=>{const r=teaTag.getBoundingClientRect(),note=sipTea();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeTeaTag();});
+teaMotion.addEventListener('change',()=>{teaPose(performance.now(),true);updateTeaSteam(teaMotion.matches?0:performance.now()*.001);placeTeaTag();if(software)renderer.force=true;});
 const fieldClose=document.querySelector('#fieldbook-close');
 const fieldData=[
  {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
@@ -870,10 +918,10 @@ function showDiary(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
  tip.hidden=true;renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
- diary.showModal();walkPreview?.sync();routePreview?.sync();document.querySelector('#diary-close').focus();
+ diary.showModal();walkPreview?.sync();routePreview?.sync();placeTeaTag();document.querySelector('#diary-close').focus();
 }
 function closeDiary(){if(diary.open)diary.close()}
-diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
+diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
 document.querySelector('#diary-close').addEventListener('click',closeDiary);
 prev.addEventListener('click',()=>turnPage(-1));next.addEventListener('click',()=>turnPage(1));
 diary.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();turnPage(-1)}else if(e.key==='ArrowRight'){e.preventDefault();turnPage(1)}});
@@ -924,6 +972,15 @@ function placeCraneTag(){
  craneTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden||x<40||x>stage.clientWidth-40||y<48||y>stage.clientHeight-38;
  const label=craneStart!==null?'纸鹤正在扑翅':'轻触窗边纸鹤，翻一枚愿签';craneTag.textContent=label;craneTag.setAttribute('aria-label',label);craneTag.setAttribute('aria-disabled',String(craneStart!==null));
 }
+function placeTeaTag(){
+ camera.updateMatrixWorld();teaCup.getWorldPosition(projection);projection.y+=.22;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ teaTag.style.left=x+'px';teaTag.style.top=y+'px';
+ teaTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden||x<40||x>stage.clientWidth-40||y<48||y>stage.clientHeight-38;
+ const changing=teaMotionStart!==null,label=changing?'茶汤正在平静下来':teaPortions?'小口喝茶（剩余 '+teaPortions+' / 3）':'续上一杯暖茶';
+ if(teaTag.textContent!==label){teaTag.textContent=label;teaTag.setAttribute('aria-label',label);}
+ teaTag.setAttribute('aria-disabled',String(changing));
+}
 function placeWalkTag(){
  const control=routeRequested?routePreview:walkPreview;
  if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
@@ -940,7 +997,7 @@ function placeWalkTag(){
 function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'地毯行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -974,7 +1031,16 @@ function pick(clientX,clientY){
  camera.updateMatrixWorld();scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
- for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;if(p?.userData.item)return p.userData.item}
+ for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
+  if(p?.userData.item==='tea-cup'){
+   // Do not accept a hidden cup through the table, chair, avatar, etc.
+   // For the cup only, return the nearest actually visible scene item's ancestor.
+   const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
+   return q?.userData.item??null;
+  }
+  if(p?.userData.item)return p.userData.item
+ }
  return null;
 }
 // Route clicks are limited to physically visible rug geometry. An empty interactive
@@ -1007,6 +1073,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
+ if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
@@ -1032,7 +1099,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t);if((idleFrame||walkFrame||routeFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t);if((idleFrame||walkFrame||routeFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
