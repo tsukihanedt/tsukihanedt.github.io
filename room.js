@@ -116,10 +116,51 @@ const winMaterial=new THREE.MeshBasicMaterial({map:skyNight});box(windowG,3.87,2
 for(let x of [-1.82,0,1.82])box(windowG,.085,2.75,.14,x,0,.135,0xf6eadf,.022);
 for(let y of [-1.38,.04,1.38])box(windowG,3.72,.084,.14,0,y,.135,0xf6eadf,.022);
 box(windowG,4.05,.16,.47,0,-1.48,.20,0xdfc4ae,.04);
-const paperCrane=grp(null,-.98,-1.38,.32,windowG);
-const craneGeo=new THREE.BufferGeometry();
+// Clickable origami crane: original folds split only along their shared hinge.
+// The little cream wish slip is supported entirely by the existing window sill.
+const paperCrane=grp('paper-crane',-.98,-1.38,.32,windowG);
 const craneVerts=new Float32Array([0,.085,0,-.20,.19,-.08,-.085,.013,.04, 0,.085,0,.20,.19,-.08,.085,.013,.04, -.085,.013,.04,.085,.013,.04,0,.085,0, 0,.085,0,0,.13,.16,.035,.09,.08, 0,.13,.16,0,.08,.22,.035,.09,.08, 0,.085,0,0,.13,-.19,-.05,.05,-.08]);
-craneGeo.setAttribute('position',new THREE.BufferAttribute(craneVerts,3));craneGeo.computeVertexNormals();const craneFace=mat(0xd7c2e9,{side:THREE.DoubleSide,roughness:.9});mesh(paperCrane,craneGeo,craneFace);paperCrane.rotation.y=.23;
+const craneFace=mat(0xd7c2e9,{side:THREE.DoubleSide,roughness:.9});
+function craneGeometry(vertices){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vertices),3));g.computeVertexNormals();return g;}
+const craneBody=mesh(paperCrane,craneGeometry(craneVerts.slice(18)),craneFace);
+const craneWings=[];
+for(let i=0;i<2;i++){
+ const p=craneVerts.slice(i*9,i*9+9),a=new THREE.Vector3(...p.slice(0,3)),end=new THREE.Vector3(...p.slice(6,9));
+ const axis=end.clone().sub(a).normalize(),tip=new THREE.Vector3(...p.slice(3,6)).sub(a),sign=tip.clone().applyAxisAngle(axis,.1).y>tip.y?1:-1;
+ const h=grp(null,a.x,a.y,a.z,paperCrane),local=[];
+ for(let j=0;j<9;j+=3)local.push(p[j]-a.x,p[j+1]-a.y,p[j+2]-a.z);
+ const o=mesh(h,craneGeometry(local),craneFace);craneWings.push({hinge:h,axis,sign,mesh:o});
+}
+paperCrane.rotation.y=.23;
+const wishSlip=box(paperCrane,.31,.028,.125,0,-.005,.012,0xf6e4d3,.006);
+const wishSealMat=mat(0xb0a0c9,{roughness:.91});
+const wishShape=new THREE.Shape();
+for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,r=i%2?.012:.027;const x=Math.cos(a)*r,y=Math.sin(a)*r;i?wishShape.lineTo(x,y):wishShape.moveTo(x,y);}
+wishShape.closePath();
+const wishSeal=mesh(paperCrane,new THREE.ShapeGeometry(wishShape),wishSealMat,.117,.0097,.027);wishSeal.rotation.x=-Math.PI/2;wishSeal.castShadow=false;
+const craneWishes=[{name:'moon',label:'一枚月光愿签',color:0xc4a5e7},{name:'sun',label:'一枚朝阳愿签',color:0xd6a66a},{name:'leaf',label:'一枚绿芽愿签',color:0x7ea88c}];
+let craneWish=-1,craneStart=null,craneAngle=0,craneLastPaint=-Infinity;
+const craneMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function applyCrane(angle){craneAngle=angle;for(const w of craneWings)w.hinge.quaternion.setFromAxisAngle(w.axis,w.sign*angle);}
+function cranePose(t,force=false){
+ if(craneStart===null)return;
+ const elapsed=Math.max(0,t-craneStart),reduced=craneMotion.matches;
+ if(software&&!force&&elapsed<1120&&!reduced&&t-craneLastPaint<110)return;
+ craneLastPaint=t;const before=craneAngle;
+ if(reduced||elapsed>=1120){applyCrane(0);craneStart=null;stage.dataset.crane='folded';}
+ else {const f=elapsed/1120*2,part=f%1;applyCrane((f<1?.56:.34)*Math.sin(Math.PI*part)**2);stage.dataset.crane='fluttering';}
+ if(software&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open&&(force||before!==craneAngle||craneStart===null))renderer.force=true;
+}
+function beginCrane(){
+ if(currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open)return '';
+ const now=performance.now();cranePose(now,true);
+ if(craneStart!==null)return '纸鹤 · 正在轻轻扑翅';
+ craneWish=(craneWish+1)%craneWishes.length;const wish=craneWishes[craneWish];wishSealMat.color.setHex(wish.color);stage.dataset.craneWish=wish.name;
+ if(!craneMotion.matches){craneStart=now;craneLastPaint=-Infinity;cranePose(now,true);}
+ if(software)renderer.force=true;
+ return '纸鹤 · '+wish.label;
+}
+stage.dataset.crane='folded';stage.dataset.craneWish='none';
 // curtains: folded fabric as soft extruded corrugations.
 box(windowG,4.13,.095,.11,0,1.54,.26,C.gold,.035);
 for(const side of [-1,1]){for(let i=0;i<6;i++){const off=side*(1.78+i*.075-0.18);const ct=box(windowG,.15,2.27,.20,off,.24,.30, i%2?0xb7a0d2:0xc5b1e1,.068);ct.rotation.z=side*.055;}box(windowG,.47,.13,.29,side*1.82,-.56,.34,C.gold,.040)}
@@ -746,16 +787,20 @@ const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#obje
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
-const sandTag=document.querySelector('#sandglass-tag');
+const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag');
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&currentRoom==='study'){
-  sandPose(performance.now(),true);placeSandTag();if(software)renderer.force=true;
+  sandPose(performance.now(),true);cranePose(performance.now(),true);placeSandTag();placeCraneTag();if(software)renderer.force=true;
  }
 });
 sandTag.addEventListener('click',()=>{
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return;
  const r=sandTag.getBoundingClientRect();
  feedback(beginSandglass(),r.left+r.width/2,r.top+r.height/2);placeSandTag();
+});
+
+craneTag.addEventListener('click',()=>{
+ const r=craneTag.getBoundingClientRect(),note=beginCrane();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeCraneTag();
 });
 
 const fieldClose=document.querySelector('#fieldbook-close');
@@ -872,6 +917,13 @@ function placeSandTag(){
  if(sandTag.textContent!==label){sandTag.textContent=label;sandTag.setAttribute('aria-label',label);}
  sandTag.setAttribute('aria-disabled',String(active));
 }
+function placeCraneTag(){
+ camera.updateMatrixWorld();paperCrane.getWorldPosition(projection);projection.y+=.30;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ craneTag.style.left=x+'px';craneTag.style.top=y+'px';
+ craneTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden||x<40||x>stage.clientWidth-40||y<48||y>stage.clientHeight-38;
+ const label=craneStart!==null?'纸鹤正在扑翅':'轻触窗边纸鹤，翻一枚愿签';craneTag.textContent=label;craneTag.setAttribute('aria-label',label);craneTag.setAttribute('aria-disabled',String(craneStart!==null));
+}
 function placeWalkTag(){
  const control=routeRequested?routePreview:walkPreview;
  if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
@@ -888,7 +940,7 @@ function placeWalkTag(){
 function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'地毯行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -955,6 +1007,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
+ if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
@@ -979,7 +1032,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t);if((idleFrame||walkFrame||routeFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t);if((idleFrame||walkFrame||routeFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
