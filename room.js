@@ -774,8 +774,68 @@ const basin=grp('bath-basin',-1.74,0,-1.38,bath);
 box(basin,1.38,.95,.86,0,.55,0,0xcbb4d8,.06);box(basin,1.49,.14,1.02,0,1.10,0,0xfff0eb,.065);
 for(const x of [-.34,.34]){box(basin,.57,.72,.045,x,.58,.448,0xe6d8eb,.025);sphere(basin,.035,x+(x<0?.19:-.19),.63,.482,C.gold)}
 const basinLip=torus(basin,.325,.05,0,1.20,.075,C.cream);basinLip.rotation.x=-Math.PI/2;basinLip.scale.set(1.15,.76,1);
-sphere(basin,.32,0,1.17,.075,0xe2d9e8,1.10,.26,.74);
-cyl(basin,.04,.05,.16,0,1.27,-.31,C.gold,18);line(basin,[[0,1.30,-.31],[0,1.49,-.30],[0,1.54,-.20],[0,1.48,-.10]],.035,C.gold);
+const basinBowl=sphere(basin,.32,0,1.17,.075,0xe2d9e8,1.10,.26,.74);
+// A functioning washstand tap, using the original spout and its exact outlet.
+// No changed sink shape or new floor footprint.
+const basinTap=grp('basin-tap',-.17,0,.045,basin);
+const tapFoot=cyl(basinTap,.052,.058,.030,0,1.185,-.31,0xe9c896,18);
+const tapBody=cyl(basinTap,.04,.05,.16,0,1.27,-.31,C.gold,18);
+const tapSpout=line(basinTap,[[0,1.30,-.31],[0,1.49,-.30],[0,1.54,-.20],[0,1.48,-.10]],.035,C.gold);
+const tapLever=grp(null,0,1.31,-.31,basinTap);
+cyl(tapLever,.051,.051,.035,0,0,0,0xe9c896,18);
+box(tapLever,.13,.027,.035,.078,0,0,0xe5bf89,.01);
+sphere(tapLever,.029,.145,0,0,0xe8cba4,1,.75,1);
+const washWater=grp(null,0,0,0,basinTap);
+const landingRay=new THREE.Raycaster(),downY=new THREE.Vector3(0,-1,0);
+basinBowl.updateWorldMatrix(true,false);
+function landingY(x,z){
+ const world=basinTap.localToWorld(new THREE.Vector3(x,2,z));
+ landingRay.set(world,downY);const hit=landingRay.intersectObject(basinBowl,false)[0];
+ if(!hit)throw new Error('washstand impact misses bowl');
+ return basinTap.worldToLocal(hit.point.clone()).y;
+}
+const tapOutletZ=-.10,tapOutletY=1.472,tapLandingY=landingY(0,tapOutletZ);
+const streamMat=mat(0xaedce4,{transparent:true,opacity:.76,depthWrite:false,roughness:.28});
+const washStream=cyl(washWater,.015,.010,tapOutletY-tapLandingY,0,(tapOutletY+tapLandingY)/2,tapOutletZ,streamMat,12);
+// Conform the lower ring to the real bowl surface, not a flat cap over a slope.
+const streamPositions=washStream.geometry.attributes.position;
+for(let i=0;i<streamPositions.count;i++){if(streamPositions.getY(i)<0){
+ const x=streamPositions.getX(i),z=streamPositions.getZ(i)+tapOutletZ;
+ streamPositions.setY(i,landingY(x,z)-.0005-washStream.position.y);
+}}
+streamPositions.needsUpdate=true;washStream.geometry.computeVertexNormals();washStream.geometry.computeBoundingBox();washStream.geometry.computeBoundingSphere();
+washStream.castShadow=false;washStream.receiveShadow=false;washStream.raycast=()=>{};
+const washRipples=[];
+for(const r of [.020,.030,.040]){
+ const pos=[],indices=[],n=24;
+ for(let i=0;i<=n;i++){const a=i*Math.PI*2/n;for(const v of [r-.0025,r+.0025]){const x=Math.cos(a)*v,z=tapOutletZ+Math.sin(a)*v;pos.push(x,landingY(x,z)+.0025,z);}if(i<n){const j=2*i;indices.push(j,j+1,j+2,j+1,j+3,j+2)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(indices);g.computeVertexNormals();
+ const m=new THREE.MeshBasicMaterial({color:0xc1e7eb,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
+ const o=mesh(washWater,g,m);o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};washRipples.push(o);
+}
+const washMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let washOn=false,washStart=null,washEnd=null,washLastPaint=-Infinity;
+washWater.visible=false;stage.dataset.washTap='off';
+function washPose(t,force=false){
+ if(!washOn)return;
+ if(t>=washEnd){setWashTap(false,t);return}
+ if(currentRoom!=='bath'||document.hidden)return;
+ if(!force&&(washMotion.matches||software&&t-washLastPaint<180))return;
+ washLastPaint=t;
+ for(const [i,o] of washRipples.entries())o.material.opacity=washMotion.matches?.40:(.10+.55*Math.sin(Math.PI*((Math.max(0,t-washStart)/1150+i/3)%1))**2);
+ if(software)renderer.force=true;
+}
+function setWashTap(on,t=performance.now()){
+ washOn=on;washStart=on?t:null;washEnd=on?t+8000:null;washLastPaint=-Infinity;
+ tapLever.rotation.y=on?-Math.PI/2:0;washWater.visible=on;stage.dataset.washTap=on?'on':'off';
+ if(on)washPose(t,true);
+ if(software)renderer.force=true;
+}
+function toggleWashTap(){
+ if(currentRoom!=='bath'||document.hidden||diary.open||letter.open||fieldbook.open)return null;
+ washPose(performance.now(),true);setWashTap(!washOn);
+ return washOn?'洗手台 · 清水流出，8 秒后自动关水':'洗手台 · 水龙头已关闭';
+}
 const mirror=grp(null,-1.60,2.30,-2.62,bath);
 const mirrorDisc=cyl(mirror,.57,.57,.055,0,0,0,C.gold,32);mirrorDisc.rotation.x=Math.PI/2;
 const glassDisc=cyl(mirror,.51,.51,.056,0,0,.035,mat(0xadc6d7,{metalness:.28,roughness:.23}),32);glassDisc.rotation.x=Math.PI/2;
@@ -809,12 +869,12 @@ let curtainOpen=true,curtainProgress=1,showerOn=false,tubOn=false,currentRoom='s
 function poseCurtain(p){for(let i=0;i<folds.length;i++){folds[i].position.set(.05+i*(.174*(1-p)+.031*p),0,.68+.05*Math.sin(i*Math.PI/2));}for(let i=0;i<sideFolds.length;i++){sideFolds[i].position.set(3.07+.044*Math.sin(i*Math.PI/2),0,-2.52+i*(.185*(1-p)+.031*p))}stage.dataset.curtainReady=p<.002||p>.998?'true':'false';if(software)renderer.force=true;}
 poseCurtain(1);stage.dataset.curtain='open';stage.dataset.shower='off';stage.dataset.tub='off';stage.dataset.room='study';
 function setCurtain(){curtainOpen=!curtainOpen;stage.dataset.curtain=curtainOpen?'open':'closed';if(software||prefersReduced){curtainProgress=curtainOpen?1:0;poseCurtain(curtainProgress)}placeTag();}
-function advanceBath(t){let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
+function advanceBath(t){washPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
  if(showerOn&&!prefersReduced&&(!software||t-lastBathSplash>=240)){lastBathSplash=t;drops.forEach((d,i)=>d.position.y=1.02+(1.66-((t*.0018+i*.19)%1.66)));if(software)renderer.force=true;}
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -832,9 +892,9 @@ const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#obje
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
-const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag');
+const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag');
 document.addEventListener('visibilitychange',()=>{
- placeTeaTag();
+ if(document.hidden&&washOn)setWashTap(false);placeWashTag();placeTeaTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -851,6 +911,8 @@ craneTag.addEventListener('click',()=>{
 
 teaTag.addEventListener('click',()=>{const r=teaTag.getBoundingClientRect(),note=sipTea();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeTeaTag();});
 teaMotion.addEventListener('change',()=>{teaPose(performance.now(),true);updateTeaSteam(teaMotion.matches?0:performance.now()*.001);placeTeaTag();if(software)renderer.force=true;});
+washTag.addEventListener('click',()=>{const r=washTag.getBoundingClientRect(),note=toggleWashTap();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeWashTag();});
+washMotion.addEventListener('change',()=>{washPose(performance.now(),true);placeWashTag();});
 const fieldClose=document.querySelector('#fieldbook-close');
 const fieldData=[
  {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
@@ -871,11 +933,11 @@ function observeField(i){
 }
 function showFieldbook(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
- tip.hidden=true;setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();placeTag();fieldClose.focus();
+ tip.hidden=true;setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTag();fieldClose.focus();
 }
 function closeFieldbook(){if(fieldbook.open)fieldbook.close();}
 fieldTag.addEventListener('click',showFieldbook);fieldClose.addEventListener('click',closeFieldbook);
-fieldbook.addEventListener('close',()=>{setFieldCover(false);walkPreview?.sync();routePreview?.sync();placeTag();if(!fieldTag.hidden)fieldTag.focus();});
+fieldbook.addEventListener('close',()=>{setFieldCover(false);walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTag();if(!fieldTag.hidden)fieldTag.focus();});
 fieldbook.addEventListener('click',e=>{if(e.target===fieldbook){const b=fieldbook.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeFieldbook();}});
 for(const [i,button] of fieldButtons.entries())button.addEventListener('click',()=>observeField(i));
 
@@ -891,10 +953,10 @@ function showLetter(){
  if(currentRoom!=='study'||diary.open||fieldbook.open)return;
  if(!mailOpen){setMailbox(true);return;}
  if(mailProgress<.96||letter.open||diary.open||fieldbook.open)return;
- tip.hidden=true;letter.showModal();walkPreview?.sync();routePreview?.sync();document.querySelector('#letter-close').focus();
+ tip.hidden=true;letter.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();document.querySelector('#letter-close').focus();
 }
 function closeLetter(){if(letter.open)letter.close();}
-letter.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
+letter.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
 document.querySelector('#letter-close').addEventListener('click',closeLetter);
 letter.addEventListener('click',e=>{if(e.target===letter){const b=letter.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeLetter()}});
 mailTag.addEventListener('click',()=>{if(!mailOpen){setMailbox(true);placeMailTag()}else showLetter()});
@@ -918,10 +980,10 @@ function showDiary(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
  tip.hidden=true;renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
- diary.showModal();walkPreview?.sync();routePreview?.sync();placeTeaTag();document.querySelector('#diary-close').focus();
+ diary.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTeaTag();document.querySelector('#diary-close').focus();
 }
 function closeDiary(){if(diary.open)diary.close()}
-diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
+diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
 document.querySelector('#diary-close').addEventListener('click',closeDiary);
 prev.addEventListener('click',()=>turnPage(-1));next.addEventListener('click',()=>turnPage(1));
 diary.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();turnPage(-1)}else if(e.key==='ArrowRight'){e.preventDefault();turnPage(1)}});
@@ -981,23 +1043,33 @@ function placeTeaTag(){
  if(teaTag.textContent!==label){teaTag.textContent=label;teaTag.setAttribute('aria-label',label);}
  teaTag.setAttribute('aria-disabled',String(changing));
 }
+function placeWashTag(){
+ camera.updateMatrixWorld();tapSpout.getWorldPosition(projection);projection.y+=1.63;projection.z-=.12;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ washTag.style.left=x+'px';washTag.style.top=y+'px';
+ washTag.hidden=currentRoom!=='bath'||diary.open||letter.open||fieldbook.open||document.hidden||x<54||x>stage.clientWidth-54||y<48||y>stage.clientHeight-38;
+ const label=washOn?'关闭洗手台水龙头':'打开洗手台水龙头';
+ if(washTag.textContent!==label){washTag.textContent=label;washTag.setAttribute('aria-label',label);}
+ washTag.setAttribute('aria-pressed',String(washOn));
+}
 function placeWalkTag(){
- const control=routeRequested?routePreview:walkPreview;
+ const control=tailRequested?tailPreview:routeRequested?routePreview:walkPreview;
  if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
 
- if((!walkRequested&&!routeRequested)||!control||control.disposed||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden){walkTag.hidden=true;return}
+ if((!walkRequested&&!routeRequested&&!tailRequested)||!control||control.disposed||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden){walkTag.hidden=true;return}
  const avatar=groups['moonfeather-static'];if(!avatar){walkTag.hidden=true;return}
  camera.updateMatrixWorld();avatar.getWorldPosition(projection);projection.y+=1.48;projection.project(camera);
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
  walkTag.style.left=x+'px';walkTag.style.top=y+'px';
  walkTag.hidden=x<45||x>stage.clientWidth-45||y<55||y>stage.clientHeight-42;
- walkTag.textContent=routeRequested?(control.enabled?'停下来':control.state==='suspended'?'继续回中央':'回地毯中央'):(control.enabled?'停止原地走步':'原地走步预览');
- walkTag.setAttribute('aria-pressed',String(control.enabled));walkTag.setAttribute('aria-disabled',String(!!control.blockedReason));
+ walkTag.textContent=tailRequested?(control.enabled?'正在摆尾':'轻轻摆尾'):routeRequested?(control.enabled?'停下来':control.state==='suspended'?'继续回中央':'回地毯中央'):(control.enabled?'停止原地走步':'原地走步预览');
+ if(tailRequested)walkTag.setAttribute('aria-label',walkTag.textContent);walkTag.setAttribute('aria-pressed',String(control.enabled));walkTag.setAttribute('aria-disabled',String(!!control.blockedReason));
 }
 function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'地毯行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
+function tailAction(x,y){feedback('月羽 · '+(tailPreview?tailPreview.start():stage.dataset.avatarTail==='loading'?'摆尾预览加载中':'摆尾暂不可用 · 保持静态站姿'),x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -1017,12 +1089,12 @@ function feedback(text,x,y){
  tip.style.top=Math.max(48,y-r.top-14)+'px';
  tipTimer=setTimeout(()=>tip.hidden=true,2200);
 }
-let gazePreview=null,idlePreview=null,idleMount=null,facePreview=null,walkPreview=null,walkMount=null,routePreview=null,routeMount=null;
+let gazePreview=null,idlePreview=null,idleMount=null,facePreview=null,walkPreview=null,walkMount=null,routePreview=null,routeMount=null,tailPreview=null,tailMount=null;
 const walkTag=document.querySelector('#walk-tag');walkTag.hidden=true;
-walkTag.addEventListener('click',()=>{if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||(!walkPreview&&!routePreview))return;const r=walkTag.getBoundingClientRect();if(routeRequested)routeAction(r.left+r.width/2,r.top+r.height/2,true);else if(walkRequested)walkAction(r.left+r.width/2,r.top+r.height/2)});
-const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',routeAsked=query.get('route')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked,routeAsked].filter(Boolean).length>1;
-const gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict,routeRequested=routeAsked&&!previewConflict;
-if(previewConflict){stage.dataset.avatarIdle='conflict-disabled';if(faceAsked)stage.dataset.avatarFace='conflict-disabled';if(walkAsked)stage.dataset.avatarWalk='conflict-disabled';if(routeAsked)stage.dataset.avatarRoute='conflict-disabled'}
+walkTag.addEventListener('click',()=>{if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||(!walkPreview&&!routePreview&&!tailPreview))return;const r=walkTag.getBoundingClientRect();if(tailRequested)tailAction(r.left+r.width/2,r.top+r.height/2);else if(routeRequested)routeAction(r.left+r.width/2,r.top+r.height/2,true);else if(walkRequested)walkAction(r.left+r.width/2,r.top+r.height/2)});
+const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',routeAsked=query.get('route')==='1',tailAsked=query.get('tail')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked,routeAsked,tailAsked].filter(Boolean).length>1;
+const gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict,routeRequested=routeAsked&&!previewConflict,tailRequested=tailAsked&&!previewConflict;
+if(previewConflict){stage.dataset.avatarIdle='conflict-disabled';if(faceAsked)stage.dataset.avatarFace='conflict-disabled';if(walkAsked)stage.dataset.avatarWalk='conflict-disabled';if(routeAsked)stage.dataset.avatarRoute='conflict-disabled';if(tailAsked)stage.dataset.avatarTail='conflict-disabled'}
 const routeMarker=routeRequested?mesh(rug,new THREE.RingGeometry(.12,.15,32),new THREE.MeshBasicMaterial({color:0xf9d586,transparent:true,opacity:.88,side:THREE.DoubleSide,depthWrite:false}),0,.045,0):null;
 if(routeMarker){routeMarker.rotation.x=-Math.PI/2;routeMarker.visible=false;routeMarker.raycast=()=>{};}
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
@@ -1032,6 +1104,12 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
+  if(p?.userData.item==='basin-tap'){
+   // Tap rays must hit the nearest visible mesh, not pass through the counter or curtain.
+   const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
+   return q?.userData.item??null;
+  }
   if(p?.userData.item==='tea-cup'){
    // Do not accept a hidden cup through the table, chair, avatar, etc.
    // For the cup only, return the nearest actually visible scene item's ancestor.
@@ -1072,12 +1150,13 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-curtain'){setCurtain();feedback(curtainOpen?'浴帘 · 已拉开':'浴帘 · 已合上',e.clientX,e.clientY);return}
  if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
+ if(name==='basin-tap'){const note=toggleWashTap();if(note)feedback(note,e.clientX,e.clientY);placeWashTag();return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
  if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
  if(name==='star-map'){feedback('星图 · '+turnStarMap(),e.clientX,e.clientY);return}
- if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
+ if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(tailRequested){tailAction(e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
  if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
@@ -1092,15 +1171,15 @@ canvas.addEventListener('pointerup',e=>{
  if(descriptions[name]){feedback(descriptions[name],e.clientX,e.clientY);return}
  if(!name&&routeRequested&&routePreview){const p=pickVisibleRug(e.clientX,e.clientY);if(p)feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY)}
 });
-document.querySelector('#reset').addEventListener('click',()=>{resetCamera();gazePreview?.neutral();facePreview?.neutral();walkPreview?.reset();routePreview?.reset();placeWalkTag()});
+document.querySelector('#reset').addEventListener('click',()=>{resetCamera();gazePreview?.neutral();facePreview?.neutral();walkPreview?.reset();routePreview?.reset();tailPreview?.reset();placeWalkTag()});
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
 document.querySelector('#left').addEventListener('click',()=>rotate(-.20));document.querySelector('#right').addEventListener('click',()=>rotate(.20));
 let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;synchronizeSky();ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;fill.intensity=day?1.2:1.15;updateLamp();updateBedLamp()});updateLamp();updateBedLamp();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t);if((idleFrame||walkFrame||routeFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study')updateAmbience(t);else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=import('./world-route-controller.mjs?v=route-natural1').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';if(walkRequested)stage.dataset.avatarWalk='static-fallback';if(routeRequested)stage.dataset.avatarRoute='static-fallback';console.warn('Static MoonFeather unavailable:',err.message);return null;});
+const avatarMount=import('./static-avatar-adapter.mjs?v=34a904b').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b'})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(tailRequested){stage.dataset.avatarTail='loading';tailMount=import('./tail-preview.mjs?v=4dcfc02').then(({startTailPreview})=>startTailPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{tailPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarTail='static-fallback';placeWalkTag();return null});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=import('./world-route-controller.mjs?v=route-natural1').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}return r;}).catch(err=>{stage.dataset.avatar='static-unavailable';if(walkRequested)stage.dataset.avatarWalk='static-fallback';if(routeRequested)stage.dataset.avatarRoute='static-fallback';if(tailRequested)stage.dataset.avatarTail='static-fallback';console.warn('Static MoonFeather unavailable:',err.message);return null;});
