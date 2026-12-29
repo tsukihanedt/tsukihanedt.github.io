@@ -906,6 +906,86 @@ const towels=grp(null,-2.88,0,.48,bath);box(towels,.45,1.35,1.13,0,.72,0,0xc7add
 for(const y of [.18,.65,1.25])box(towels,.53,.08,1.15,0,y,0,0xe8d6e9,.025);
 for(const [i,y] of [.27,.37,.74,.84,1.34].entries())box(towels,.43,.10,.67,.025,y,-.09,[0xf0e4f1,0xd4bcdf,0xf5e4dc,0xe5d4ea,0xc8d9d2][i],.045);
 plant(bath,-2.90,1.39,.70,.72);
+// A dry-zone embroidered towel, hung on a brass rail. Tap its physical mesh
+// to fold the lower flap up or unfold it again; all length-preserving bends are
+// along the cloth's transverse axis, with a rounded fold instead of a rigid hinge.
+const towelRack=grp('bath-towel',-3.12,2.40,-1.22,bath);
+towelRack.rotation.y=Math.PI/2;
+const railMat=mat(0xd1ad80,{roughness:.52,metalness:.18});
+for(const x of [-.42,.42]){
+ const mounting=cyl(towelRack,.073,.073,.024,x,.02,-.083,0xc5a6b2,18);mounting.rotation.x=Math.PI/2;
+ box(towelRack,.056,.055,.17,x,.02,.003,railMat,.015);
+ sphere(towelRack,.049,x,.02,.085,railMat);
+}
+const towelRail=cyl(towelRack,.025,.025,.88,0,.02,.085,railMat,18);towelRail.rotation.z=Math.PI/2;
+const towelTex=texture(256,384,(g,w,h)=>{
+ g.fillStyle='#d8bfe9';g.fillRect(0,0,w,h);
+ for(let i=0;i<52;i++){g.fillStyle=i%2?'rgba(250,231,255,.13)':'rgba(117,90,150,.055)';g.fillRect(i*w/52,0,w/52*.56,h);}
+ for(const y of [14,30,h-30,h-14]){g.fillStyle='#c0a2d4';g.fillRect(0,y,w,4);}
+ g.fillStyle='#e6d6f2';g.fillRect(8,0,5,h);g.fillRect(w-13,0,5,h);
+ // Tiny woven half moon and a star in the lower hem.
+ g.fillStyle='#f9ecd4';g.beginPath();g.arc(w/2-10,h-65,18,.35,Math.PI*1.84);g.quadraticCurveTo(w/2-25,h-68,w/2+4,h-59);g.fill();
+ g.beginPath();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?3.3:8,x=w/2+19+Math.cos(a)*r,y=h-75+Math.sin(a)*r;i?g.lineTo(x,y):g.moveTo(x,y);}g.closePath();g.fill();
+});
+const towelW=.68,towelA=.34,towelB=.12,towelC=.30,towelLength=towelA+towelB+towelC,towelRows=38,towelCols=10,towelStride=towelCols+1,towelLayer=(towelRows+1)*towelStride;
+const towelGeom=new THREE.BufferGeometry(),towelPos=new Float32Array(towelLayer*2*3),towelUV=new Float32Array(towelLayer*2*2),towelIndices=[];
+for(let layer=0;layer<2;layer++){
+ const off=layer*towelLayer;
+ for(let i=0;i<=towelRows;i++)for(let j=0;j<=towelCols;j++){
+  const k=off+i*towelStride+j;towelUV[k*2]=j/towelCols;towelUV[k*2+1]=1-i/towelRows;
+  if(i<towelRows&&j<towelCols){const a=k,b=k+1,c=k+towelStride,d=c+1;if(layer===0)towelIndices.push(a,c,b,b,c,d);else towelIndices.push(a,b,c,b,d,c);}
+ }
+}
+const towelBoundary=[...Array.from({length:towelCols+1},(_,j)=>j),...Array.from({length:towelRows},(_,i)=>(i+1)*towelStride+towelCols),...Array.from({length:towelCols},(_,j)=>towelRows*towelStride+towelCols-1-j),...Array.from({length:towelRows-1},(_,i)=>(towelRows-1-i)*towelStride)];
+for(let i=0;i<towelBoundary.length;i++){
+ const a=towelBoundary[i],b=towelBoundary[(i+1)%towelBoundary.length],c=a+towelLayer,d=b+towelLayer;towelIndices.push(a,b,c,b,d,c);
+}
+towelGeom.setAttribute('position',new THREE.BufferAttribute(towelPos,3));towelGeom.setAttribute('uv',new THREE.BufferAttribute(towelUV,2));towelGeom.setIndex(towelIndices);
+const towelMesh=mesh(towelRack,towelGeom,tMat(towelTex,{side:THREE.DoubleSide,roughness:1}),0,0,.085);
+const towelMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let towelFold=0,towelTarget=0,towelFrom=0,towelStart=null,towelLastPaint=-Infinity;
+stage.dataset.towel='hanging';
+function applyTowel(p){
+ const angle=p*Math.PI;towelFold=p;
+ for(let i=0;i<=towelRows;i++){
+  const s=towelLength*i/towelRows;
+  let y=-s,z=0,a=0;
+  if(angle>1e-7&&s>towelA){
+   a=angle*Math.min(1,(s-towelA)/towelB);const r=towelB/angle;
+   y=-towelA-r*Math.sin(a);z=r*(1-Math.cos(a));
+   const remain=Math.max(0,s-towelA-towelB);y-=remain*Math.cos(a);z+=remain*Math.sin(a);
+  }
+  for(let j=0;j<=towelCols;j++){
+   const u=j/towelCols,x=(u-.5)*towelW,wave=.0035*Math.cos(6*Math.PI*u);
+   for(let layer=0;layer<2;layer++){
+    const n=(layer===0?.005:-.005),k=(layer*towelLayer+i*towelStride+j)*3;
+    towelPos[k]=x;towelPos[k+1]=y+n*Math.sin(a);towelPos[k+2]=z+wave+n*Math.cos(a);
+   }
+  }
+ }
+ towelGeom.attributes.position.needsUpdate=true;towelGeom.computeVertexNormals();towelGeom.computeBoundingBox();towelGeom.computeBoundingSphere();
+}
+function settleTowel(){
+ if(towelStart===null)return;
+ towelStart=null;applyTowel(towelTarget);stage.dataset.towel=towelTarget?'folded':'hanging';if(software)renderer.force=true;
+}
+function towelPose(t,force=false){
+ if(towelStart===null)return;
+ const elapsed=Math.max(0,t-towelStart);
+ if(elapsed>=1200||towelMotion.matches){settleTowel();return;}
+ if(software&&!force&&t-towelLastPaint<95)return;
+ towelLastPaint=t;const u=elapsed/1200,ease=u*u*(3-2*u);applyTowel(THREE.MathUtils.lerp(towelFrom,towelTarget,ease));if(software)renderer.force=true;
+}
+function toggleTowel(){
+ if(currentRoom!=='bath'||document.hidden||diary.open||letter.open||fieldbook.open)return '';
+ const t=performance.now();towelPose(t,true);
+ if(towelStart!==null)return '月牙毛巾 · 轻轻整理中';
+ towelFrom=towelFold;towelTarget=towelFold===0?1:0;towelStart=t;towelLastPaint=-Infinity;
+ stage.dataset.towel=towelTarget?'folding':'unfolding';towelPose(t,true);
+ return towelTarget?'月牙毛巾 · 折好收整':'月牙毛巾 · 展开晾干';
+}
+applyTowel(0);
+
 const bathRail=grp(null,0,0,0,bath);box(bathRail,3.12,.025,.025,1.52,2.92,.68,C.gold,0);box(bathRail,.025,.025,3.25,3.07,2.92,-.93,C.gold,0);
 box(bath,1.12,.022,.73,-1.04,.095,.83,0xcfb7d9,.03);for(let i=0;i<5;i++)box(bath,.93,.003,.014,-1.04,.108,.60+i*.11,0xe3d3e9,0);
 box(bath,3.20,.10,3.1,1.57,.10,-.89,0xc5bccb,.02);
@@ -931,12 +1011,12 @@ let curtainOpen=true,curtainProgress=1,showerOn=false,tubOn=false,currentRoom='s
 function poseCurtain(p){for(let i=0;i<folds.length;i++){folds[i].position.set(.05+i*(.174*(1-p)+.031*p),0,.68+.05*Math.sin(i*Math.PI/2));}for(let i=0;i<sideFolds.length;i++){sideFolds[i].position.set(3.07+.044*Math.sin(i*Math.PI/2),0,-2.52+i*(.185*(1-p)+.031*p))}stage.dataset.curtainReady=p<.002||p>.998?'true':'false';if(software)renderer.force=true;}
 poseCurtain(1);stage.dataset.curtain='open';stage.dataset.shower='off';stage.dataset.tub='off';stage.dataset.room='study';
 function setCurtain(){curtainOpen=!curtainOpen;stage.dataset.curtain=curtainOpen?'open':'closed';if(software||prefersReduced){curtainProgress=curtainOpen?1:0;poseCurtain(curtainProgress)}placeTag();}
-function advanceBath(t){washPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
+function advanceBath(t){washPose(t);towelPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
  if(showerOn&&!prefersReduced&&(!software||t-lastBathSplash>=240)){lastBathSplash=t;drops.forEach((d,i)=>d.position.y=1.02+(1.66-((t*.0018+i*.19)%1.66)));if(software)renderer.force=true;}
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(b)settleOrrery();room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b)settleTowel();if(b)settleOrrery();room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -956,7 +1036,7 @@ const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector(
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
 const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);if(document.hidden)settleOrrery();placeWashTag();placeTeaTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();}placeWashTag();placeTeaTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1166,7 +1246,7 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
-  if(p?.userData.item==='basin-tap'){
+  if(p?.userData.item==='basin-tap'||p?.userData.item==='bath-towel'){
    // Tap rays must hit the nearest visible mesh, not pass through the counter or curtain.
    const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
@@ -1213,6 +1293,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-shower'){toggleShower();feedback(showerOn?'淋浴 · 已开启':'淋浴 · 已关闭',e.clientX,e.clientY);return}
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
  if(name==='basin-tap'){const note=toggleWashTap();if(note)feedback(note,e.clientX,e.clientY);placeWashTag();return}
+ if(name==='bath-towel'){const note=toggleTowel();if(note)feedback(note,e.clientX,e.clientY);return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
  if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
