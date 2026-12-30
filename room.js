@@ -1073,6 +1073,92 @@ function toggleWashTap(){
  washPose(performance.now(),true);setWashTap(!washOn);
  return washOn?'洗手台 · 清水流出，8 秒后自动关水':'洗手台 · 水龙头已关闭';
 }
+// A real pump dispenser on the unused left-hand washstand ledge.
+// The pump stem telescopes, one gel dose falls from the outlet to a ceramic dish,
+// and the next touch clears the dish. All moving geometry is on the original
+// counter, not in the bowl or floor; no character assets or poses are changed.
+const soap=grp('soap-pump',-.57,1.17,-.22,basin);
+const soapGlaze=mat(0x9cbcb0,{roughness:.56});
+const soapMetal=mat(0xe0c391,{roughness:.46,metalness:.18});
+const soapIvory=mat(0xf5e9dc,{roughness:.62});
+const soapBody=cyl(soap,.119,.125,.302,0,.151,0,soapGlaze,24);
+cyl(soap,.073,.119,.063,0,.3335,0,soapGlaze,24);
+cyl(soap,.062,.062,.020,0,.375,0,soapMetal,20);
+const soapLabel=texture(160,176,(g,w,h)=>{
+ g.fillStyle='#f7eadc';g.fillRect(0,0,w,h);
+ g.strokeStyle='#ccb58d';g.lineWidth=4;g.strokeRect(8,8,w-16,h-16);
+ g.fillStyle='#85a89a';g.beginPath();g.arc(72,65,31,0,Math.PI*2);g.fill();
+ g.fillStyle='#f7eadc';g.beginPath();g.arc(88,54,27,0,Math.PI*2);g.fill();
+ g.fillStyle='#638a7b';g.font='700 26px Georgia';g.textAlign='center';g.fillText('SOAP',w/2,123);
+ g.font='14px Georgia';g.fillText('MOON GARDEN',w/2,147);
+});
+// Wrap the label around the tapered bottle, 1 mm above its true surface.
+const labelTop=.125+(.119-.125)*(.254/.302)+.001,labelBottom=.125+(.119-.125)*(.088/.302)+.001;
+mesh(soap,new THREE.CylinderGeometry(labelTop,labelBottom,.166,24,1,true,-.60,1.20),tMat(soapLabel),0,.171,0);
+const soapPress=grp(null,0,.49,0,soap),soapTravel=.075;
+cyl(soapPress,.028,.028,.130,0,-.074,0,soapMetal,16);
+cyl(soapPress,.083,.083,.048,0,0,0,soapIvory,20);
+box(soapPress,.076,.047,.308,0,0,.171,soapIvory,.012);
+const soapOutletZ=.34,soapOutletBottom=-.062;
+const soapNozzle=mesh(soapPress,new THREE.CylinderGeometry(.020,.020,.052,16,1,true),mat(0xe0c391,{roughness:.46,side:THREE.DoubleSide}),0,-.036,soapOutletZ);
+const soapDish=grp(null,0,0,soapOutletZ,soap);
+const soapDishTop=.026,dishFloor=cyl(soapDish,.102,.085,soapDishTop,0,soapDishTop/2,0,0xf0e5ef,24);
+const soapDishRim=torus(soapDish,.102,.014,0,.023,0,0xd8badf);
+soapDishRim.rotation.x=-Math.PI/2;
+const soapGel= sphere(soapDish,.035,0,soapDishTop+.035,0,mat(0xc8e9df,{roughness:.23}),1,1,1);
+soapGel.visible=false;soapGel.raycast=()=>{};
+const soapMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let soapState='empty',soapStart=null,soapLastPaint=-Infinity;
+stage.dataset.soap='empty';
+function soapStatus(state){soapState=state;stage.dataset.soap=state;}
+function soapGelShape(yScale){
+ const width=1/Math.sqrt(yScale);
+ soapGel.scale.set(width,yScale,width); // one conserved-volume drop during landing
+ soapGel.position.y=soapDishTop+.035*yScale;
+}
+function soapDispensePose(p){
+ const press=THREE.MathUtils.smoothstep(p,0,.26)*(1-THREE.MathUtils.smoothstep(p,.43,.74));
+ soapPress.position.y=.49-soapTravel*press;
+ soapGel.visible=p>=.28;
+ if(soapGel.visible){
+  if(p<.65){
+   const u=THREE.MathUtils.clamp((p-.28)/(.65-.28),0,1);
+   const launch=.49-soapTravel+soapOutletBottom-.035;
+   soapGel.scale.set(1,1,1);soapGel.position.y=THREE.MathUtils.lerp(launch,soapDishTop+.035,u*u);
+  }else{soapGelShape(THREE.MathUtils.lerp(1,.53,THREE.MathUtils.smoothstep(p,.65,.79)));}
+ }
+}
+function soapTakePose(p){
+ // A small clearing animation, not a claim that a character hand is simulated.
+ const u=1-THREE.MathUtils.smoothstep(p,0,1),s=Math.max(.0001,u),w=1/Math.sqrt(.53);
+ soapGel.visible=u>.001;soapGel.scale.set(w*s,.53*s,w*s);soapGel.position.y=soapDishTop+.035*.53*s;
+}
+function settleSoap(){
+ if(soapStart===null)return;
+ const dispensing=soapState==='dispensing';soapStart=null;soapPress.position.y=.49;
+ if(dispensing){soapGel.visible=true;soapGelShape(.53);soapStatus('ready');}
+ else{soapGel.visible=false;soapGelShape(1);soapStatus('empty');}
+ if(software)renderer.force=true;
+}
+function soapPose(t,force=false){
+ if(soapStart===null)return;
+ const elapsed=Math.max(0,t-soapStart),duration=soapState==='dispensing'?1080:420;
+ if(elapsed>=duration||soapMotion.matches){settleSoap();return;}
+ if(software&&!force&&t-soapLastPaint<85)return;
+ soapLastPaint=t;
+ if(soapState==='dispensing')soapDispensePose(elapsed/duration);
+ else soapTakePose(elapsed/duration);
+ if(software)renderer.force=true;
+}
+function toggleSoap(){
+ if(currentRoom!=='bath'||document.hidden||diary.open||letter.open||fieldbook.open)return '';
+ const t=performance.now();soapPose(t,true);
+ if(soapStart!==null)return '洗手液 · 等一下，正在准备';
+ const dispense=soapState==='empty';soapStatus(dispense?'dispensing':'taking');
+ soapStart=t;soapLastPaint=-Infinity;soapPose(t,true);
+ return dispense?'洗手液 · 轻轻按出一泵，接在小皂碟里':'洗手液 · 已取用这份';
+}
+soapMotion.addEventListener('change',()=>{soapPose(performance.now(),true);placeSoapTag()});
 const mirror=grp(null,-1.60,2.30,-2.62,bath);
 const mirrorDisc=cyl(mirror,.57,.57,.055,0,0,0,C.gold,32);mirrorDisc.rotation.x=Math.PI/2;
 const glassDisc=cyl(mirror,.51,.51,.056,0,0,.035,mat(0xadc6d7,{metalness:.28,roughness:.23}),32);glassDisc.rotation.x=Math.PI/2;
@@ -1186,12 +1272,12 @@ let curtainOpen=true,curtainProgress=1,showerOn=false,tubOn=false,currentRoom='s
 function poseCurtain(p){for(let i=0;i<folds.length;i++){folds[i].position.set(.05+i*(.174*(1-p)+.031*p),0,.68+.05*Math.sin(i*Math.PI/2));}for(let i=0;i<sideFolds.length;i++){sideFolds[i].position.set(3.07+.044*Math.sin(i*Math.PI/2),0,-2.52+i*(.185*(1-p)+.031*p))}stage.dataset.curtainReady=p<.002||p>.998?'true':'false';if(software)renderer.force=true;}
 poseCurtain(1);stage.dataset.curtain='open';stage.dataset.shower='off';stage.dataset.tub='off';stage.dataset.room='study';
 function setCurtain(){curtainOpen=!curtainOpen;stage.dataset.curtain=curtainOpen?'open':'closed';if(software||prefersReduced){curtainProgress=curtainOpen?1:0;poseCurtain(curtainProgress)}placeTag();}
-function advanceBath(t){washPose(t);towelPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
+function advanceBath(t){washPose(t);towelPose(t);soapPose(t);let dest=curtainOpen?1:0;if(Math.abs(curtainProgress-dest)>.001){curtainProgress=THREE.MathUtils.lerp(curtainProgress,dest,.18);poseCurtain(curtainProgress)}else if(curtainProgress!==dest){curtainProgress=dest;poseCurtain(dest)}
  if(showerOn&&!prefersReduced&&(!software||t-lastBathSplash>=240)){lastBathSplash=t;drops.forEach((d,i)=>d.position.y=1.02+(1.66-((t*.0018+i*.19)%1.66)));if(software)renderer.force=true;}
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b)settleTowel();if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1209,9 +1295,9 @@ const tag=document.querySelector('#diary-tag'),tip=document.querySelector('#obje
 const diary=document.querySelector('#diary'),prev=document.querySelector('#diary-prev'),next=document.querySelector('#diary-next');
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
-const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag');
+const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag'),soapTag=document.querySelector('#soap-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();}placeWashTag();placeTeaTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();settleSoap();}placeWashTag();placeTeaTag();placeSoapTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1230,6 +1316,7 @@ teaTag.addEventListener('click',()=>{const r=teaTag.getBoundingClientRect(),note
 teaMotion.addEventListener('change',()=>{teaPose(performance.now(),true);updateTeaSteam(teaMotion.matches?0:performance.now()*.001);placeTeaTag();if(software)renderer.force=true;});
 washTag.addEventListener('click',()=>{const r=washTag.getBoundingClientRect(),note=toggleWashTap();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeWashTag();});
 washMotion.addEventListener('change',()=>{washPose(performance.now(),true);placeWashTag();});
+soapTag.addEventListener('click',()=>{const r=soapTag.getBoundingClientRect(),note=toggleSoap();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeSoapTag()});
 const fieldClose=document.querySelector('#fieldbook-close');
 const fieldData=[
  {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
@@ -1369,6 +1456,15 @@ function placeWashTag(){
  if(washTag.textContent!==label){washTag.textContent=label;washTag.setAttribute('aria-label',label);}
  washTag.setAttribute('aria-pressed',String(washOn));
 }
+function placeSoapTag(){
+ camera.updateMatrixWorld();soap.getWorldPosition(projection);projection.y+=.60;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ soapTag.style.left=x+'px';soapTag.style.top=y+'px';
+ soapTag.hidden=currentRoom!=='bath'||diary.open||letter.open||fieldbook.open||document.hidden||x<54||x>stage.clientWidth-54||y<48||y>stage.clientHeight-38;
+ const label=soapState==='empty'?'按一下洗手液':soapState==='ready'?'取用皂碟里的一泵':soapState==='dispensing'?'正在按压洗手液':'正在清空皂碟';
+ if(soapTag.textContent!==label){soapTag.textContent=label;soapTag.setAttribute('aria-label',label);}
+ soapTag.setAttribute('aria-disabled',String(soapStart!==null));
+}
 function placeWalkTag(){
  const control=tailRequested?tailPreview:routeRequested?routePreview:walkPreview;
  if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
@@ -1386,7 +1482,7 @@ function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.
 function tailAction(x,y){feedback('月羽 · '+(tailPreview?tailPreview.start():stage.dataset.avatarTail==='loading'?'摆尾预览加载中':'摆尾暂不可用 · 保持静态站姿'),x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeSoapTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -1421,6 +1517,12 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
+  if(p?.userData.item==='soap-pump'){
+   // A hidden pump can never steal another old room target: skip its nested duplicate hits.
+   const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   for(let q=nearest?.object;q;q=q.parent)if(q===soap)return 'soap-pump';
+   continue;
+  }
   if(p?.userData.item==='basin-tap'||p?.userData.item==='bath-towel'){
    // Tap rays must hit the nearest visible mesh, not pass through the counter or curtain.
    const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
@@ -1469,6 +1571,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bath-tub'){toggleTub();feedback(tubOn?'浴缸 · 已注水':'浴缸 · 已排水',e.clientX,e.clientY);return}
  if(name==='basin-tap'){const note=toggleWashTap();if(note)feedback(note,e.clientX,e.clientY);placeWashTag();return}
  if(name==='bath-towel'){const note=toggleTowel();if(note)feedback(note,e.clientX,e.clientY);return}
+ if(name==='soap-pump'){const note=toggleSoap();if(note)feedback(note,e.clientX,e.clientY);placeSoapTag();return}
  if(name==='bath-basin'){feedback('洗手台 · 软毛巾已经备好',e.clientX,e.clientY);return}
  if(name==='tea-cup'){const note=sipTea();if(note)feedback(note,e.clientX,e.clientY);placeTeaTag();return}
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
