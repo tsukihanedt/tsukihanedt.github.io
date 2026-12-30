@@ -486,12 +486,80 @@ function cushionPose(t,force=false){
 }
 function fluffCushion(){
  const t=performance.now();cushionPose(t,true);
+ if(bedPrepareStart!==null)return '整理寝具 · 软垫正在挪动';
  if(cushionStart!==null)return '月牙软垫 · 轻轻回弹中';
  if(cushionMotion.matches)return '月牙软垫 · 蓬蓬松松的';
  cushionStart=t;cushionLastPaint=-Infinity;cushionPose(t,true);
  return '月牙软垫 · 拍一拍，蓬松一下';
 }
 cushionMotion.addEventListener('change',()=>{cushionPose(performance.now(),true)});
+// Make room for a future rest action: the existing plush and cushion are
+// moved as rigid household objects, not a substitute animation of the avatar.
+// Both original object hierarchies and the original bed stay intact.
+const bedPrepDuration=2550;
+const bedPrepMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const bedPrepBase={
+ dragon:{position:dragon.position.clone(),yaw:dragon.rotation.y},
+ cushion:{position:pillow2.position.clone(),yaw:pillow2.rotation.y}
+};
+const bedPrepKeys={
+ cushion:[
+  [0,.61,1.10,.60,0],[130,.61,1.15,.60,0],
+  [480,.61,1.15,1.37,0],[810,-.575,1.15,1.37,0],
+  [935,-.575,1.0832,1.37,0],[2550,-.575,1.0832,1.37,0]
+ ],
+ dragon:[
+  [0,-.48,1.13,.50,.35],[940,-.48,1.13,.50,.35],
+  [1080,-.48,1.18,.50,.35],[1320,-.45354540735,1.18,.30694909186,.35],
+  [1420,-.41215080139,1.18,.31395894460,.35+Math.PI/18],
+  [1520,-.38677000054,1.18,.33861070773,.35+2*Math.PI/18],
+  [1620,-.40666871206,1.18,.36260064982,.35+3*Math.PI/18],
+  [1720,-.43522390263,1.18,.34839304976,.35+4*Math.PI/18],
+  [1820,-.47394280704,1.18,.29081557378,.35+5*Math.PI/18],
+  [1920,-.51276282044,1.18,.23151423242,.35+6*Math.PI/18],
+  [2020,-.48559506325,1.18,.16966483411,.35+7*Math.PI/18],
+  [2120,-.45624382809,1.18,.10784022944,.35+8*Math.PI/18],
+  [2220,-.43805090814,1.18,.04854540735,.35+Math.PI/2],
+  [2390,-.43805090814,1.18,.11854540735,.35+Math.PI/2],
+  [2550,-.43805090814,1.089,.11854540735,.35+Math.PI/2]
+ ]
+};
+let bedPrepareStart=null,bedPrepared=false,bedPreparingTo=false,bedPrepareProgress=0,bedPrepareLastPaint=-Infinity;
+stage.dataset.bedPrep='idle';
+function bedPrepPose(p){
+ bedPrepareProgress=Math.max(0,Math.min(bedPrepDuration,p));
+ for(const [name,obj] of [['cushion',pillow2],['dragon',dragon]]){
+  const ks=bedPrepKeys[name],t=bedPrepareProgress;
+  if(t===0){obj.position.copy(bedPrepBase[name].position);obj.rotation.y=bedPrepBase[name].yaw;continue}
+  let i=1;while(i<ks.length-1&&t>ks[i][0])i++;
+  const a=ks[i-1],b=ks[i],r=THREE.MathUtils.clamp((t-a[0])/(b[0]-a[0]),0,1),u=r*r*(3-2*r);
+  obj.position.set(THREE.MathUtils.lerp(a[1],b[1],u),THREE.MathUtils.lerp(a[2],b[2],u),THREE.MathUtils.lerp(a[3],b[3],u));
+  obj.rotation.y=THREE.MathUtils.lerp(a[4],b[4],u);
+ }
+ if(software)renderer.force=true;
+}
+function settleBedPrep(){
+ if(bedPrepareStart===null)return;
+ bedPrepared=bedPreparingTo;bedPrepareStart=null;bedPrepPose(bedPrepared?bedPrepDuration:0);
+ stage.dataset.bedPrep=bedPrepared?'ready':'idle';
+}
+function advanceBedPrep(t,force=false){
+ if(bedPrepareStart===null)return;
+ const elapsed=Math.max(0,t-bedPrepareStart);
+ if(elapsed>=bedPrepDuration||bedPrepMotion.matches){settleBedPrep();return}
+ if(software&&!force&&t-bedPrepareLastPaint<85)return;bedPrepareLastPaint=t;
+ bedPrepPose(bedPreparingTo?elapsed:bedPrepDuration-elapsed);
+}
+function toggleBedPrep(){
+ if(currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open)return '';
+ advanceBedPrep(performance.now(),true);
+ if(bedPrepareStart!==null)return '整理寝具 · 等小玩偶放稳';
+ settleCushion();bedPreparingTo=!bedPrepared;bedPrepareStart=performance.now();bedPrepareLastPaint=-Infinity;
+ stage.dataset.bedPrep=bedPreparingTo?'preparing':'returning';advanceBedPrep(performance.now(),true);
+ return bedPreparingTo?'整理寝具 · 玩偶与软垫靠边，让床中央留出空间':'整理寝具 · 玩偶与软垫回到原处';
+}
+bedPrepMotion.addEventListener('change',()=>advanceBedPrep(performance.now(),true));
+
 // Lavender rug, tassels and cozy floor pouf.
 const rug=grp(null,.25,.065,.81);const rugTop=cyl(rug,1,1,.038,0,0,0,0xd7c3e8,64);rugTop.scale.set(1.78,1,1.49);const ring=torus(rug,1,.018,0,.025,0,0xf2e1ef);ring.rotation.x=-Math.PI/2;ring.scale.set(1.58,1.29,1);
 const ring2=torus(rug,1,.018,0,.027,0,0xb49bd2);ring2.rotation.x=-Math.PI/2;ring2.scale.set(1.42,1.16,1);
@@ -1277,7 +1345,7 @@ function advanceBath(t){washPose(t);towelPose(t);soapPose(t);let dest=curtainOpe
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1297,7 +1365,7 @@ const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector(
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
 const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag'),soapTag=document.querySelector('#soap-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();settleSoap();}placeWashTag();placeTeaTag();placeSoapTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();settleSoap();settleBedPrep();}placeWashTag();placeTeaTag();placeSoapTag();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1337,7 +1405,7 @@ function observeField(i){
 }
 function showFieldbook(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
- tip.hidden=true;settleCushion();settleStudyShade();setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTag();fieldClose.focus();
+ tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTag();fieldClose.focus();
 }
 function closeFieldbook(){if(fieldbook.open)fieldbook.close();}
 fieldTag.addEventListener('click',showFieldbook);fieldClose.addEventListener('click',closeFieldbook);
@@ -1357,7 +1425,7 @@ function showLetter(){
  if(currentRoom!=='study'||diary.open||fieldbook.open)return;
  if(!mailOpen){setMailbox(true);return;}
  if(mailProgress<.96||letter.open||diary.open||fieldbook.open)return;
- tip.hidden=true;settleCushion();settleStudyShade();letter.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();document.querySelector('#letter-close').focus();
+ tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();letter.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();document.querySelector('#letter-close').focus();
 }
 function closeLetter(){if(letter.open)letter.close();}
 letter.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
@@ -1382,7 +1450,7 @@ function renderEntry(){
 function turnPage(d){const n=pageIndex+d;if(n<0||n>=entries.length)return;pageIndex=n;renderEntry()}
 function showDiary(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
- tip.hidden=true;settleCushion();settleStudyShade();renderEntry();coverTarget=1.86;
+ tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
  diary.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTeaTag();document.querySelector('#diary-close').focus();
 }
@@ -1465,6 +1533,16 @@ function placeSoapTag(){
  if(soapTag.textContent!==label){soapTag.textContent=label;soapTag.setAttribute('aria-label',label);}
  soapTag.setAttribute('aria-disabled',String(soapStart!==null));
 }
+const bedPrepTag=document.querySelector('#bed-prep-tag');
+bedPrepTag.addEventListener('click',()=>{const note=toggleBedPrep();if(note){const b=bedPrepTag.getBoundingClientRect();feedback(note,b.left+b.width/2,b.top+b.height/2);}placeBedPrepTag();});
+function placeBedPrepTag(){
+ camera.updateMatrixWorld();dragon.getWorldPosition(projection);projection.y+=1.18;projection.project(camera);
+ const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+ bedPrepTag.style.left=x+'px';bedPrepTag.style.top=y+'px';
+ bedPrepTag.hidden=currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden||x<56||x>stage.clientWidth-56||y<48||y>stage.clientHeight-38;
+ const label=bedPrepareStart!==null?'正在整理寝具':bedPrepared?'将玩偶和软垫放回':'整理床上的玩偶和软垫';
+ bedPrepTag.textContent=label;bedPrepTag.setAttribute('aria-label',label);bedPrepTag.setAttribute('aria-pressed',String(bedPrepared));bedPrepTag.setAttribute('aria-disabled',String(bedPrepareStart!==null));
+}
 function placeWalkTag(){
  const control=tailRequested?tailPreview:routeRequested?routePreview:walkPreview;
  if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
@@ -1482,7 +1560,7 @@ function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.
 function tailAction(x,y){feedback('月羽 · '+(tailPreview?tailPreview.start():stage.dataset.avatarTail==='loading'?'摆尾预览加载中':'摆尾暂不可用 · 保持静态站姿'),x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeSoapTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeSoapTag();placeBedPrepTag();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -1528,6 +1606,11 @@ function pick(clientX,clientY){
    const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
    return q?.userData.item??null;
+  }
+  if(p?.userData.item==='dragon'){
+   const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   for(let q=nearest?.object;q;q=q.parent)if(q===dragon)return 'dragon';
+   continue;
   }
   if(p?.userData.item==='tea-cup'||p?.userData.item==='orrery'||p?.userData.item==='desk-drawer'||p?.userData.item==='moon-cushion'||p?.userData.item==='study-shade'){
    // Do not accept a hidden object through the table, chair, avatar, etc.
@@ -1577,6 +1660,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='paper-crane'){const note=beginCrane();if(note)feedback(note,e.clientX,e.clientY);placeCraneTag();return}
  if(name==='sandglass'){const note=beginSandglass();if(note)feedback(note,e.clientX,e.clientY);placeSandTag();return}
  if(name==='study-shade'){const note=toggleStudyShade();if(note)feedback(note,e.clientX,e.clientY);return}
+ if(name==='dragon'){const note=toggleBedPrep();if(note)feedback(note,e.clientX,e.clientY);placeBedPrepTag();return}
  if(name==='moon-cushion'){feedback(fluffCushion(),e.clientX,e.clientY);return}
  if(name==='desk-drawer'){const note=toggleDrawer();if(note)feedback(note,e.clientX,e.clientY);return}
  if(name==='orrery'){const note=windOrrery();if(note)feedback(note,e.clientX,e.clientY);return}
@@ -1603,7 +1687,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
