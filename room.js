@@ -1389,7 +1389,7 @@ function advanceBath(t){washPose(t);towelPose(t);soapPose(t);let dest=curtainOpe
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();settleLaptopLid();settleShelfBook();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();settleLaptopLid();settleShelfBook();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1452,11 +1452,11 @@ function observeField(i){
 shelfBookTag.addEventListener('click',()=>{const r=shelfBookTag.getBoundingClientRect(),note=toggleShelfBook();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeShelfBookTag()});
 function showFieldbook(){
  if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
- tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();placeTag();fieldClose.focus();
+ tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();setFieldCover(true);fieldbook.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTag();fieldClose.focus();
 }
 function closeFieldbook(){if(fieldbook.open)fieldbook.close();}
 fieldTag.addEventListener('click',showFieldbook);fieldClose.addEventListener('click',closeFieldbook);
-fieldbook.addEventListener('close',()=>{setFieldCover(false);walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();placeTag();if(!fieldTag.hidden)fieldTag.focus();});
+fieldbook.addEventListener('close',()=>{setFieldCover(false);walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTag();if(!fieldTag.hidden)fieldTag.focus();});
 fieldbook.addEventListener('click',e=>{if(e.target===fieldbook){const b=fieldbook.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeFieldbook();}});
 for(const [i,button] of fieldButtons.entries())button.addEventListener('click',()=>observeField(i));
 
@@ -1472,10 +1472,10 @@ function showLetter(){
  if(currentRoom!=='study'||diary.open||fieldbook.open)return;
  if(!mailOpen){setMailbox(true);return;}
  if(mailProgress<.96||letter.open||diary.open||fieldbook.open)return;
- tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();letter.showModal();placeShelfBookTag();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();document.querySelector('#letter-close').focus();
+ tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();letter.showModal();placeShelfBookTag();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();document.querySelector('#letter-close').focus();
 }
 function closeLetter(){if(letter.open)letter.close();}
-letter.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
+letter.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();setMailbox(false);placeTag();if(!mailTag.hidden)mailTag.focus()});
 document.querySelector('#letter-close').addEventListener('click',closeLetter);
 letter.addEventListener('click',e=>{if(e.target===letter){const b=letter.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeLetter()}});
 mailTag.addEventListener('click',()=>{if(!mailOpen){setMailbox(true);placeMailTag()}else showLetter()});
@@ -1502,10 +1502,10 @@ function showDiary(){
  if(laptopLidMode!=='open'){advanceLaptopLid(performance.now());if(diary.open)return;if(laptopLidMode!=='open'){laptopPendingDiary=true;if(laptopLidMode!=='opening')moveLaptopLid(0);return;}}
  tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
- diary.showModal();placeShelfBookTag();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();placeTeaTag();document.querySelector('#diary-close').focus();
+ diary.showModal();placeShelfBookTag();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTeaTag();document.querySelector('#diary-close').focus();
 }
 function closeDiary(){if(diary.open)diary.close()}
-diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
+diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
 document.querySelector('#diary-close').addEventListener('click',closeDiary);
 prev.addEventListener('click',()=>turnPage(-1));next.addEventListener('click',()=>turnPage(1));
 diary.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();turnPage(-1)}else if(e.key==='ArrowRight'){e.preventDefault();turnPage(1)}});
@@ -1676,6 +1676,7 @@ function tickNaturalTail(t){
 function beginNaturalTail(x,y){
  if(!naturalTailAvailable()){feedback('月羽 · 静态站姿',x,y);return;}
  if(naturalTail||naturalTailMount){feedback('月羽 · 正在轻轻摆尾',x,y);return;}
+ if(naturalSmile||naturalSmileMount){feedback('月羽 · 正在微笑',x,y);return;}
  const serial=++naturalTailSerial;
  stage.dataset.avatarNaturalTail='loading';
  const task=(async()=>{
@@ -1698,6 +1699,45 @@ function beginNaturalTail(x,y){
  naturalTailMount=task;task.finally(()=>{if(naturalTailMount===task)naturalTailMount=null;});
 }
 if(naturalTailAllowed){document.addEventListener('visibilitychange',syncNaturalTail);naturalTailMotion.addEventListener('change',syncNaturalTail);}
+// A chime produces the new mouth-only corrective gesture, never the old
+// full-face shape. Exclusive bind locks also cover in-flight fetch cancellation.
+let naturalSmile=null,naturalSmileMount=null,naturalSmileSerial=0;
+function naturalSmileAvailable(){return naturalTailAvailable();}
+function clearNaturalSmileStage(){delete stage.dataset.avatarNaturalSmile;}
+function cancelNaturalSmile(){
+ ++naturalSmileSerial;const control=naturalSmile;naturalSmile=null;
+ control?.dispose();clearNaturalSmileStage();
+}
+function syncNaturalSmile(){if(!naturalSmileAvailable()&&(naturalSmile||naturalSmileMount))cancelNaturalSmile()}
+function tickNaturalSmile(t){
+ const control=naturalSmile;if(!control)return false;
+ if(!naturalSmileAvailable()){cancelNaturalSmile();return true;}
+ const changed=control.tick(t);
+ if(control.disposed||control.state==='ready'){cancelNaturalSmile();return true;}
+ return changed;
+}
+function beginNaturalSmile(x,y){
+ if(!naturalSmileAvailable()||naturalTail||naturalTailMount||naturalSmile||naturalSmileMount)return;
+ const serial=++naturalSmileSerial;stage.dataset.avatarNaturalSmile='loading';
+ const available=()=>serial===naturalSmileSerial&&naturalSmileAvailable()&&!naturalTail&&!naturalTailMount;
+ const task=(async()=>{
+  let control=null;
+  try{
+   const loaded=await avatarMount;if(!loaded||!available())return;
+   const {startMouthSmile}=await import('./mouth-natural.mjs?v=c9b785e');
+   if(!available())return;
+   control=await startMouthSmile({THREE,loaded,renderer,software,active:available});
+   if(!control||!available()){control?.dispose();return;}
+   naturalSmile=control;
+   if(!control.start()){naturalSmile=null;control.dispose();return;}
+   stage.dataset.avatarNaturalSmile='playing';
+   feedback('月羽 · 微微一笑（放大更清楚）',x,y);
+  }catch{if(naturalSmile===control)naturalSmile=null;control?.dispose();}
+  finally{if(!naturalSmile)clearNaturalSmileStage();}
+ })();
+ naturalSmileMount=task;task.finally(()=>{if(naturalSmileMount===task)naturalSmileMount=null;});
+}
+if(naturalTailAllowed){document.addEventListener('visibilitychange',syncNaturalSmile);naturalTailMotion.addEventListener('change',syncNaturalSmile);}
 if(previewConflict){stage.dataset.avatarIdle='conflict-disabled';if(faceAsked)stage.dataset.avatarFace='conflict-disabled';if(walkAsked)stage.dataset.avatarWalk='conflict-disabled';if(routeAsked)stage.dataset.avatarRoute='conflict-disabled';if(tailAsked)stage.dataset.avatarTail='conflict-disabled'}
 const routeMarker=routeRequested?mesh(rug,new THREE.RingGeometry(.12,.15,32),new THREE.MeshBasicMaterial({color:0xf9d586,transparent:true,opacity:.88,side:THREE.DoubleSide,depthWrite:false}),0,.045,0):null;
 if(routeMarker){routeMarker.rotation.x=-Math.PI/2;routeMarker.visible=false;routeMarker.raycast=()=>{};}
@@ -1744,6 +1784,11 @@ function pick(clientX,clientY){
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
    if(!nearest)return null;let q=nearest.object;while(q&&!q.userData.item)q=q.parent;
    return q?.userData.item??null;
+  }
+  if(p?.userData.item==='moon-chime'&&naturalTailAllowed){
+   const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   for(let q=nearest?.object;q;q=q.parent)if(q===moonChime)return 'moon-chime';
+   continue;
   }
   if(p?.userData.item==='moonfeather-static'&&naturalTailAllowed){
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
@@ -1803,7 +1848,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='laptop-latch'){const note=toggleLaptopLid();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
  if(name==='laptop'){const note=toggleLaptop();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
  if(name==='clock'){feedback('时钟 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),e.clientX,e.clientY);return}
- if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);return}
+ if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);beginNaturalSmile(e.clientX,e.clientY);return}
  if(name==='mail-letter'&&mailOpen){if(mailProgress>.96)showLetter();return}
  if(name==='mail'||name==='mail-letter'){setMailbox(!mailOpen);feedback(mailOpen?'邮筒 · 轻轻取出月牙信封':'邮筒 · 信件已收好',e.clientX,e.clientY);return}
  if(name==='plant'){feedback(beginPlantCare(),e.clientX,e.clientY);return}
@@ -1813,14 +1858,14 @@ canvas.addEventListener('pointerup',e=>{
  if(descriptions[name]){feedback(descriptions[name],e.clientX,e.clientY);return}
  if(!name&&routeRequested&&routePreview){const p=pickVisibleRug(e.clientX,e.clientY);if(p)feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY)}
 });
-document.querySelector('#reset').addEventListener('click',()=>{resetCamera();gazePreview?.neutral();facePreview?.neutral();walkPreview?.reset();routePreview?.reset();tailPreview?.reset();cancelNaturalTail();placeWalkTag()});
+document.querySelector('#reset').addEventListener('click',()=>{resetCamera();gazePreview?.neutral();facePreview?.neutral();walkPreview?.reset();routePreview?.reset();tailPreview?.reset();cancelNaturalTail();cancelNaturalSmile();placeWalkTag()});
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
 document.querySelector('#left').addEventListener('click',()=>rotate(-.20));document.querySelector('#right').addEventListener('click',()=>rotate(.20));
 let day=false;document.querySelector('#light').addEventListener('click',()=>{day=!day;stage.classList.toggle('day',day);const b=document.querySelector('#light');b.setAttribute('aria-pressed',String(day));b.innerHTML=day?'<span aria-hidden="true">☾</span> 夜晚':'<span aria-hidden="true">☀</span> 白天';document.querySelector('#time-label').textContent=day?'白昼':'夜间';winMaterial.map=day?skyDay:skyNight;winMaterial.needsUpdate=true;synchronizeSky();ambient.intensity=day?2.8:2.3;key.color.setHex(day?0xfff0d7:0xf7dcff);key.intensity=day?4.0:3.65;fill.intensity=day?1.2:1.15;updateLamp();updateBedLamp()});updateLamp();updateBedLamp();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);advanceLaptopLid(t);advanceShelfBook(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t),naturalTailFrame=tickNaturalTail(t);if((idleFrame||walkFrame||routeFrame||tailFrame||naturalTailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost);if(naturalTailFrame)naturalTail?.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);advanceLaptopLid(t);advanceShelfBook(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t),naturalTailFrame=tickNaturalTail(t),naturalSmileFrame=tickNaturalSmile(t);if((idleFrame||walkFrame||routeFrame||tailFrame||naturalTailFrame||naturalSmileFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost);if(naturalTailFrame)naturalTail?.afterRender(cost);if(naturalSmileFrame)naturalSmile?.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
