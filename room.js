@@ -64,7 +64,7 @@ resetCamera();
 const ambient=new THREE.HemisphereLight(0xf3e7ff,0x9b8da6,2.3);scene.add(ambient);
 const key=new THREE.DirectionalLight(0xf7dcff,3.65);key.position.set(4,11,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;key.shadow.normalBias=.035;key.shadow.bias=-.0005;key.shadow.radius=4;scene.add(key);
 const fill=new THREE.DirectionalLight(0xb5c9ff,1.15);fill.position.set(-6,5,3);scene.add(fill);
-const lampGlow=new THREE.PointLight(0xffd49d,15,8,2);lampGlow.position.set(3.35,2.7,-2.6);scene.add(lampGlow);
+const lampGlow=new THREE.PointLight(0xffd49d,15,8,2);lampGlow.position.set(3.454,2.7,-2.6);scene.add(lampGlow);
 const C={wood:0xc79f85,woodDark:0xa47d73,cream:0xfff0e9,white:0xeee7f7,lilac:0xb29ad1,purple:0x8974b0,deep:0x665384,ink:0x3d405b,gold:0xe5be83,pink:0xd6a5c7,green:0x8bbb9b};
 const mats={};function mat(c,extra={}){if(Object.keys(extra).length)return new THREE.MeshStandardMaterial({color:c,roughness:.83,...extra});return mats[c]||(mats[c]=new THREE.MeshStandardMaterial({color:c,roughness:.83}));}
 function mesh(parent,geo,m,x=0,y=0,z=0){const o=new THREE.Mesh(geo,m instanceof THREE.Material||Array.isArray(m)?m:mat(m));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -640,18 +640,48 @@ function toggleDrawer(){
 drawerMotion.addEventListener('change',()=>{drawerPose(performance.now(),true);});
 box(desk,1.45,.045,.93,-.08,1.672,.04,0x726779,.03);box(desk,1.35,.038,.48,-.08,1.713,.18,0x9184a4,.024);
 for(let ix=0;ix<10;ix++)for(let iz=0;iz<3;iz++)box(desk,.103,.022,.095,-.63+ix*.122,1.744,.02+iz*.117,0xe7dff0,.012);
-const laptop=grp('laptop',-.08,1.706,-.43,desk);laptop.rotation.x=-.17;box(laptop,1.46,.90,.055,0,.44,0,0x756d8e,.042);box(laptop,1.35,.79,.014,0,.44,.035,0x262940,.021);
+// The original lid geometry is unchanged when open. The axis lies on the
+// rear base, with a rigid offset from the original screen origin. At 100%
+// closure the exact old screen surface is horizontal above the actual keys.
+const laptopPivot=grp(null,-.08,1.773,-.37352106,desk);
+const laptop=grp('laptop',0,1.706-laptopPivot.position.y,-.43-laptopPivot.position.z,laptopPivot);
+laptop.rotation.x=-.17;box(laptop,1.46,.90,.055,0,.44,0,0x756d8e,.042);box(laptop,1.35,.79,.014,0,.44,.035,0x262940,.021);
+// Two small hinge supports stand on the real rear base; a coaxial barrel
+// pivots with the lid. The narrow post stays clear of the swept screen.
+const laptopSupports=[],laptopBarrels=[];
+for(const x of [-.60,.60]){
+ const support=box(desk,.11,1.768-1.6945,.020,-.08+x,(1.768+1.6945)/2,laptopPivot.position.z,0x82718e,.004);
+ laptopSupports.push(support);
+ const barrel=cyl(laptopPivot,.041,.041,.11,x,0,0,0x9f8fa9,24);barrel.rotation.z=Math.PI/2;laptopBarrels.push(barrel);
+}
 const screen=texture(768,440,(g,w,h)=>{g.fillStyle='#29283e';g.fillRect(0,0,w,h);g.fillStyle='#393850';g.fillRect(0,0,w,38);for(const [i,c] of ['#ed9db8','#f0d595','#92d1a3'].entries()){g.fillStyle=c;g.beginPath();g.arc(21+i*23,19,6,0,Math.PI*2);g.fill()}g.font='22px monospace';g.fillStyle='#b7a5e6';g.fillText('~/moon-nook',30,87);g.fillStyle='#c9e4ca';g.fillText('> hello, little world;',30,136);g.fillStyle='#efdfb8';g.fillText('> build something lovely',30,182);g.fillStyle='#a9b4eb';g.fillText('status:  active',30,228);g.fillStyle='#9479c2';g.fillRect(30,258,16,22);g.strokeStyle='#553d75';g.strokeRect(30,315,695,90);g.fillStyle='#d3c6e5';g.font='19px Georgia';g.fillText('No rush. The moon is still here.',53,365);});
 const laptopScreenMaterial=new THREE.MeshBasicMaterial({map:screen});
-plane(laptop,1.27,.71,0,.44,.049,laptopScreenMaterial);
+const laptopScreen=plane(laptop,1.27,.71,0,.44,.049,laptopScreenMaterial);
+// A real upper-edge latch, not a transparent hitbox. The lid's rear emblem
+// sits on the outside so it becomes visible when the screen is folded.
+const laptopLatch=grp('laptop-latch',0,.842,.033,laptop);
+box(laptopLatch,.34,.065,.019,0,0,0,0xb7a2cc,.010);
+const laptopBadgeTex=texture(96,96,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#ede0f4';g.beginPath();g.arc(46,48,27,0,Math.PI*2);g.fill();g.globalCompositeOperation='destination-out';g.beginPath();g.arc(58,39,25,0,Math.PI*2);g.fill();});
+const laptopBadge=plane(laptop,.19,.19,0,.44,-.028,tMat(laptopBadgeTex,{transparent:true,depthWrite:false}),0,Math.PI);
 let laptopOn=true;
 const laptopOff=texture(128,72,(g,w,h)=>{const grad=g.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#252337');grad.addColorStop(1,'#4c435a');g.fillStyle=grad;g.fillRect(0,0,w,h);});
-function toggleLaptop(){laptopOn=!laptopOn;laptopScreenMaterial.map=laptopOn?screen:laptopOff;laptopScreenMaterial.needsUpdate=true;stage.dataset.laptop=laptopOn?'on':'off';if(software)renderer.force=true;}stage.dataset.laptop='on';
+const laptopMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let laptopLid=0,laptopLidMode='open',laptopLidStart=null,laptopLidTarget=0,laptopLidFrom=0,laptopLidDuration=680,laptopRememberPower=true,laptopPendingDiary=false;
+stage.dataset.laptop='on';stage.dataset.laptopLid='open';
+function setLaptopDisplay(on){laptopOn=on;laptopScreenMaterial.map=on?screen:laptopOff;laptopScreenMaterial.needsUpdate=true;stage.dataset.laptop=on?'on':'off';if(software)renderer.force=true;}
+function toggleLaptop(){if(laptopLidMode!=='open'||currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open)return null;setLaptopDisplay(!laptopOn);laptopRememberPower=laptopOn;return laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠';}
+function laptopLidPose(p){laptopLid=Math.max(0,Math.min(1,p));laptopPivot.rotation.x=(Math.PI/2+.17)*laptopLid;if(software)renderer.force=true;}
+function finishLaptopLid(permitDiary=true){laptopLidPose(laptopLidTarget);laptopLidStart=null;laptopLidMode=laptopLidTarget?'closed':'open';stage.dataset.laptopLid=laptopLidMode;if(laptopLidMode==='open')setLaptopDisplay(laptopRememberPower);const want=laptopPendingDiary;laptopPendingDiary=false;if(want&&laptopLidMode==='open'&&permitDiary&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open)showDiary();}
+function advanceLaptopLid(t){if(laptopLidStart===null)return;if(laptopMotion.matches){finishLaptopLid();return}const p=Math.max(0,Math.min(1,(t-laptopLidStart)/laptopLidDuration));const ease=p*p*(3-2*p);laptopLidPose(laptopLidFrom+(laptopLidTarget-laptopLidFrom)*ease);if(p===1)finishLaptopLid();}
+function settleLaptopLid(){if(laptopLidStart!==null)finishLaptopLid(false);laptopPendingDiary=false;}
+function moveLaptopLid(target,t=performance.now()){if(laptopLidMode==='open'&&target===1){laptopRememberPower=laptopOn;setLaptopDisplay(false);}laptopLidTarget=target;laptopLidFrom=laptopLid;laptopLidStart=t;laptopLidDuration=Math.max(100,680*Math.abs(target-laptopLid));laptopLidMode=target?'closing':'opening';stage.dataset.laptopLid=laptopLidMode;if(laptopMotion.matches)finishLaptopLid();}
+function toggleLaptopLid(){if(currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open)return '';advanceLaptopLid(performance.now());if(diary.open||letter.open||fieldbook.open)return '';if(laptopLidStart!==null)return '电脑 · 正在转动屏幕';if(laptopLidMode==='open'){if(Math.abs(journalCover.rotation.z)>.002||coverTarget!==0)return '电脑 · 等日记封面收好再合盖';moveLaptopLid(1);return '电脑 · 合上盖子，先休息一下';}moveLaptopLid(0);return '电脑 · 打开盖子，准备好啦';}
+laptopMotion.addEventListener('change',()=>{advanceLaptopLid(performance.now());placeLaptopTags();});
 box(desk,.45,.07,.30,.83,1.67,.40,0xc8bce2,.10);
 // A little fifteen-second hourglass on the existing lavender desk mat.
 // The stand stays still; only the symmetric brass/glass body actually turns.
 // The two conical sand piles conserve volume through cbrt scaling.
-const sandglass=grp('sandglass',.84,1.705,.40,desk);
+const sandglass=grp('sandglass',.852,1.705,.40,desk);
 const sandFoot=box(sandglass,.40,.043,.25,0,.022,0,0x927eab,.024);
 box(sandglass,.35,.012,.205,0,.049,0,0xead1a5,.009);
 const sandPivot=grp(null,0,.415,0,sandglass);
@@ -773,7 +803,7 @@ stage.dataset.starMap=constellations[0].name;
 function turnStarMap(){chartIndex=(chartIndex+1)%constellations.length;chartMat.map=chartTextures[chartIndex];chartMat.needsUpdate=true;stage.dataset.starMap=constellations[chartIndex].name;chartPulse=Date.now();if(!prefersReduced)starMapDial.rotation.z=-.13;if(software)renderer.force=true;return constellations[chartIndex].label;}
 
 // Desk lamp.
-const lamp=grp('lamp',1.10,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
+const lamp=grp('lamp',1.204,1.64,-.36,desk);cyl(lamp,.18,.22,.08,0,.04,0,0xe4be8e);line(lamp,[[0,.08,0],[0,.5,0],[-.13,.76,0],[-.24,.82,.025]],.034,C.gold);
 const shadeMat=mat(0xffe1bf,{emissive:0xf2b77c,emissiveIntensity:.20});
 const shade=cyl(lamp,.11,.29,.23,-.22,.82,.024,shadeMat,24);shade.rotation.z=-.2;
 const bulbMat=mat(0xfff2bd,{emissive:0xffd490,emissiveIntensity:2});sphere(lamp,.08,-.24,.69,.04,bulbMat);
@@ -1345,7 +1375,7 @@ function advanceBath(t){washPose(t);towelPose(t);soapPose(t);let dest=curtainOpe
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();settleLaptopLid();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1364,8 +1394,9 @@ const diary=document.querySelector('#diary'),prev=document.querySelector('#diary
 const mailTag=document.querySelector('#mail-tag'),letter=document.querySelector('#letter');
 const fieldbook=document.querySelector('#fieldbook'),fieldTag=document.querySelector('#fieldbook-tag');
 const sandTag=document.querySelector('#sandglass-tag'),craneTag=document.querySelector('#crane-tag'),teaTag=document.querySelector('#tea-tag'),washTag=document.querySelector('#wash-tag'),soapTag=document.querySelector('#soap-tag');
+const laptopLidTag=document.querySelector('#laptop-lid-tag'),laptopPowerTag=document.querySelector('#laptop-power-tag');
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();settleSoap();settleBedPrep();}placeWashTag();placeTeaTag();placeSoapTag();
+ if(document.hidden&&washOn)setWashTap(false);if(document.hidden){settleOrrery();settleTowel();settleDrawer();settleCushion();settleStudyShade();settleSoap();settleBedPrep();settleLaptopLid();}placeWashTag();placeTeaTag();placeSoapTag();placeLaptopTags();
  if(!document.hidden&&currentRoom==='study'){
   sandPose(performance.now(),true);cranePose(performance.now(),true);teaPose(performance.now(),true);placeSandTag();placeCraneTag();placeTeaTag();if(software)renderer.force=true;
  }
@@ -1385,6 +1416,7 @@ teaMotion.addEventListener('change',()=>{teaPose(performance.now(),true);updateT
 washTag.addEventListener('click',()=>{const r=washTag.getBoundingClientRect(),note=toggleWashTap();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeWashTag();});
 washMotion.addEventListener('change',()=>{washPose(performance.now(),true);placeWashTag();});
 soapTag.addEventListener('click',()=>{const r=soapTag.getBoundingClientRect(),note=toggleSoap();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeSoapTag()});
+for(const [button,act] of [[laptopLidTag,toggleLaptopLid],[laptopPowerTag,toggleLaptop]])button.addEventListener('click',()=>{const r=button.getBoundingClientRect(),note=act();if(note)feedback(note,r.left+r.width/2,r.top+r.height/2);placeLaptopTags();});
 const fieldClose=document.querySelector('#fieldbook-close');
 const fieldData=[
  {title:'叶片轮廓',body:'窗台小绿植的叶片像细长的椭圆，叶尖收窄。对比两侧弧线，看它如何向外舒展。'},
@@ -1449,7 +1481,10 @@ function renderEntry(){
 }
 function turnPage(d){const n=pageIndex+d;if(n<0||n>=entries.length)return;pageIndex=n;renderEntry()}
 function showDiary(){
- if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open)return;
+ if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||document.hidden)return;
+ // The diary cover has a true swept volume beside the laptop. Open the lid
+ // before lifting it; never move two overlapping mechanisms together.
+ if(laptopLidMode!=='open'){advanceLaptopLid(performance.now());if(diary.open)return;if(laptopLidMode!=='open'){laptopPendingDiary=true;if(laptopLidMode!=='opening')moveLaptopLid(0);return;}}
  tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();renderEntry();coverTarget=1.86;
  if(software){journalCover.rotation.z=coverTarget;renderer.force=true}
  diary.showModal();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();placeTeaTag();document.querySelector('#diary-close').focus();
@@ -1559,8 +1594,15 @@ function placeWalkTag(){
 function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'地毯行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
 function tailAction(x,y){feedback('月羽 · '+(tailPreview?tailPreview.start():stage.dataset.avatarTail==='loading'?'摆尾预览加载中':'摆尾暂不可用 · 保持静态站姿'),x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
+function placeLaptopTags(){
+ const blocked=currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open;
+ function anchor(el,o){camera.updateMatrixWorld();o.getWorldPosition(projection);projection.project(camera);const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;el.style.left=x+'px';el.style.top=y+'px';return x<30||y<30||x>stage.clientWidth-30||y>stage.clientHeight-30;}
+ const lidLabel=laptopLidMode==='open'?'合上电脑盖子':laptopLidMode==='closed'?'打开电脑盖子':'电脑盖子正在转动';
+ laptopLidTag.textContent=lidLabel;laptopLidTag.setAttribute('aria-label',lidLabel);laptopLidTag.setAttribute('aria-expanded',String(laptopLidMode==='open'));laptopLidTag.setAttribute('aria-disabled',String(laptopLidStart!==null));laptopLidTag.hidden=blocked||anchor(laptopLidTag,laptopLidMode==='closed'?laptopBadge:laptopLatch);
+ const powerLabel=laptopOn?'让电脑屏幕休眠':'点亮电脑屏幕';laptopPowerTag.textContent=powerLabel;laptopPowerTag.setAttribute('aria-label',powerLabel);laptopPowerTag.setAttribute('aria-pressed',String(laptopOn));laptopPowerTag.hidden=blocked||laptopLidMode!=='open'||anchor(laptopPowerTag,laptopScreen);
+}
 function placeTag(){
- placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeSoapTag();placeBedPrepTag();placeWalkTag();
+ placeMailTag();placePlantTag();placeFieldbookTag();placeSandTag();placeCraneTag();placeTeaTag();placeWashTag();placeSoapTag();placeBedPrepTag();placeLaptopTags();placeWalkTag();
  const b=currentRoom==='bath';
  camera.updateMatrixWorld();
  function locate(el,o,offset,point=null){if(point)projection.copy(point);else o.getWorldPosition(projection);projection.y+=offset;projection.project(camera);el.style.left=Math.max(56,Math.min(stage.clientWidth-56,(projection.x*.5+.5)*stage.clientWidth))+'px';el.style.top=Math.max(72,Math.min(stage.clientHeight-45,(.5-projection.y*.5)*stage.clientHeight))+'px';}
@@ -1595,6 +1637,13 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
+  if(p?.userData.item==='laptop-latch'||p?.userData.item==='laptop'&&laptopLidMode!=='open'){
+   // Newly moving lid and latch use true nearest visible geometry; a hidden
+   // latch never steals a click from a pre-existing neighboring object.
+   const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
+   for(let q=nearest?.object;q;q=q.parent){if(q===laptopLatch)return 'laptop-latch';if(q===laptop)return laptopLidMode==='open'?'laptop':'laptop-latch';}
+   continue;
+  }
   if(p?.userData.item==='soap-pump'){
    // A hidden pump can never steal another old room target: skip its nested duplicate hits.
    const nearest=ray.intersectObjects(bath.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
@@ -1668,7 +1717,8 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(tailRequested){tailAction(e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
- if(name==='laptop'){toggleLaptop();feedback(laptopOn?'电脑 · 屏幕已点亮':'电脑 · 屏幕休眠',e.clientX,e.clientY);return}
+ if(name==='laptop-latch'){const note=toggleLaptopLid();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
+ if(name==='laptop'){const note=toggleLaptop();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
  if(name==='clock'){feedback('时钟 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),e.clientX,e.clientY);return}
  if(name==='moon-chime'){ringChime();feedback('月牙风铃 · 叮，轻轻摇一下',e.clientX,e.clientY);return}
  if(name==='mail-letter'&&mailOpen){if(mailProgress>.96)showLetter();return}
@@ -1687,7 +1737,7 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();loading.hidden=true;
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);advanceLaptopLid(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t);if((idleFrame||walkFrame||routeFrame||tailFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
