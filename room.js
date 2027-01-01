@@ -3,6 +3,7 @@ import { OrbitControls } from './OrbitControls.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { createNovelReader } from './novel-reader.mjs?v=1';
 const novelDialog=document.querySelector('#novel-reader');
+const novelTag=document.querySelector('#novel-book-tag');
 
 let canvas=document.querySelector('#scene');const stage=document.querySelector('#stage'), loading=document.querySelector('#loading');
 const scene=new THREE.Scene();
@@ -1641,7 +1642,6 @@ function placeLaptopTags(){
  laptopLidTag.textContent=lidLabel;laptopLidTag.setAttribute('aria-label',lidLabel);laptopLidTag.setAttribute('aria-expanded',String(laptopLidMode==='open'));laptopLidTag.setAttribute('aria-disabled',String(laptopLidStart!==null));laptopLidTag.hidden=blocked||anchor(laptopLidTag,laptopLidMode==='closed'?laptopBadge:laptopLatch);
  const powerLabel=laptopOn?'让电脑屏幕休眠':'点亮电脑屏幕';laptopPowerTag.textContent=powerLabel;laptopPowerTag.setAttribute('aria-label',powerLabel);laptopPowerTag.setAttribute('aria-pressed',String(laptopOn));laptopPowerTag.hidden=blocked||laptopLidMode!=='open'||anchor(laptopPowerTag,laptopScreen);
 }
-const novelTag=document.querySelector('#novel-book-tag');
 function placeNovelTag(){
  if(!novelSpine){novelTag.hidden=true;return}
  camera.updateMatrixWorld();novelSpine.getWorldPosition(projection);projection.project(camera);

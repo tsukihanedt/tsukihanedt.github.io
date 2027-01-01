@@ -50,3 +50,17 @@ test('reader navigation, saved position and responsive reflow', async () => {
   dialog.close();const reopened=createNovelReader({dialog});await reopened.open();
   assert.equal(el('page').children[0].textContent,'第一章');
 });
+
+test('room novel tag is initialized before its first top-level use', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { runInNewContext } = await import('node:vm');
+  const source = await readFile(new URL('../room.js', import.meta.url), 'utf8');
+  // Execute the top-level declarations and listener registration in source order:
+  // this reproduces the temporal-dead-zone failure without requiring WebGL.
+  const statements=source.split('\n').filter(l=>/^const novel(?:Dialog|Tag)=|^novelTag\.addEventListener/.test(l));
+  assert.equal(statements.length,3);
+  assert.doesNotThrow(()=>runInNewContext(statements.join('\n'), {
+    document:{querySelector:()=>({addEventListener(){}})},
+    novelReader:{open(){}}
+  }));
+});
