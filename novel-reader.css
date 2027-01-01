@@ -14,3 +14,5 @@
 @media(max-width:700px){.novel-head{padding:12px 15px 9px}.novel-head h2{font-size:19px}.novel-controls{padding:8px 15px}.novel-page{padding:2px 16px 9px;font-size:15px;line-height:1.85;max-height:53dvh}.novel-nav{padding:9px 12px}.novel-reader button{min-height:44px;padding:7px 9px}.novel-nav span{font-size:11px}}
 /* A finger needs a larger target than a narrow book spine on small screens. */
 @media(max-width:700px){.novel-book-tag{opacity:1;pointer-events:auto;min-height:44px;box-shadow:0 3px 12px #67558135}}
+
+.sequel-book-tag{background:#eef3df;color:#3b6665;border-color:#91aca0}

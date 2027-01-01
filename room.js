@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from './OrbitControls.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
-import { createNovelReader } from './novel-reader.mjs?v=1';
+import { createNovelReader } from './novel-reader.mjs?v=2';
 const novelDialog=document.querySelector('#novel-reader');
 const novelTag=document.querySelector('#novel-book-tag');
+const sequelTag=document.querySelector('#sequel-book-tag');
 
 let canvas=document.querySelector('#scene');const stage=document.querySelector('#stage'), loading=document.querySelector('#loading');
 const scene=new THREE.Scene();
@@ -284,21 +285,28 @@ const lib=grp('library',-3.98,0,-2.30);box(lib,.74,3.43,2.28,0,1.77,0,C.wood,.07
 box(lib,.89,.15,2.43,.04,3.52,0,0xe2bea7,.045);
 for(const z of [-1.067,1.067])box(lib,.69,3.28,.12,.10,1.76,z,C.woodDark,.025);
 for(const y of [.18,1.0,1.85,2.69,3.40])box(lib,.74,.11,2.08,.09,y,0,C.wood,.025);
-let shelfBook,novelBook,novelSpine;
+let shelfBook,novelBook,novelSpine,sequelBook,sequelSpine;
 const novelSpineTexture=texture(96,420,(g,w,h)=>{
  g.fillStyle='#685078';g.fillRect(0,0,w,h);g.strokeStyle='#d8b883';g.lineWidth=3;
  g.strokeRect(7,8,w-14,h-16);g.fillStyle='#f1d79f';g.textAlign='center';g.font='bold 39px "Noto Serif SC", serif';
  [...'屠龙与私奔'].forEach((c,i)=>g.fillText(c,w/2,92+i*53));
  for(const y of [30,h-30]){g.beginPath();g.arc(w/2,y,7,0,Math.PI*2);g.fill();}
 });
+const sequelSpineTexture=texture(96,420,(g,w,h)=>{
+ g.fillStyle='#426f72';g.fillRect(0,0,w,h);g.strokeStyle='#c6bb8e';g.lineWidth=3;
+ g.strokeRect(7,8,w-14,h-16);g.fillStyle='#e6dfb6';g.textAlign='center';g.font='bold 36px "Noto Serif SC", serif';
+ [...'潮汐保密'].forEach((c,i)=>g.fillText(c,w/2,105+i*62));
+ for(const y of [30,h-30]){g.beginPath();g.arc(w/2,y,7,0,Math.PI*2);g.fill();}
+});
 for(let shelf=0;shelf<4;shelf++){let z=-.94;const max=shelf===3?.63:.75;for(let j=0;j<10&&z<.9;j++){
  const w=.11+rand()*.15,h=.29+rand()*(max-.29),depth=.42+rand()*.11;
  const books=[0xf3d1b1,0xb9a7d7,0x829d9d,0xf1ece1,0x9279b4,0xd8a0ad,0xd0b782];
  const y=[.235,1.055,1.905,2.745][shelf]+h/2;
- const isNovel=shelf===2&&j===1;
- const parent=shelf===1&&j===1?(shelfBook=grp("shelf-book",0,0,0,lib)):isNovel?(novelBook=grp("novel-book",0,0,0,lib)):lib;
- box(parent,depth,h,w-.018,.20,y,z+w/2,isNovel?0x685078:books[(j+shelf*3)%books.length],.016);
+ const isNovel=shelf===2&&j===1,isSequel=shelf===2&&j===2;
+ const parent=shelf===1&&j===1?(shelfBook=grp("shelf-book",0,0,0,lib)):isNovel?(novelBook=grp("novel-book",0,0,0,lib)):isSequel?(sequelBook=grp("sequel-book",0,0,0,lib)):lib;
+ box(parent,depth,h,w-.018,.20,y,z+w/2,isNovel?0x685078:isSequel?0x426f72:books[(j+shelf*3)%books.length],.016);
  if(isNovel){novelSpine=plane(parent,w-.022,h-.035,.20+depth/2+.012,y,z+w/2,tMat(novelSpineTexture),0,Math.PI/2);}
+ else if(isSequel){sequelSpine=plane(parent,w-.022,h-.035,.20+depth/2+.012,y,z+w/2,tMat(sequelSpineTexture),0,Math.PI/2);}
  else box(parent,.015,.022,w*.78,.20+depth/2+.006,y+h*.26,z+w/2,0xeee4ce,.005);
  z+=w;
 }}
@@ -1529,7 +1537,8 @@ const novelReader=createNovelReader({
  onOpen:()=>{tip.hidden=true;settleCushion();settleStudyShade();settleBedPrep();settleShelfBook();walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTag();},
  onClose:()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTag();if(!novelTag.hidden)novelTag.focus();}
 });
-novelTag.addEventListener('click',()=>novelReader.open());
+novelTag.addEventListener('click',()=>novelReader.open(0));
+sequelTag.addEventListener('click',()=>novelReader.open(1));
 function closeDiary(){if(diary.open)diary.close()}
 diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
 document.querySelector('#diary-close').addEventListener('click',closeDiary);
@@ -1643,11 +1652,14 @@ function placeLaptopTags(){
  const powerLabel=laptopOn?'让电脑屏幕休眠':'点亮电脑屏幕';laptopPowerTag.textContent=powerLabel;laptopPowerTag.setAttribute('aria-label',powerLabel);laptopPowerTag.setAttribute('aria-pressed',String(laptopOn));laptopPowerTag.hidden=blocked||laptopLidMode!=='open'||anchor(laptopPowerTag,laptopScreen);
 }
 function placeNovelTag(){
- if(!novelSpine){novelTag.hidden=true;return}
- camera.updateMatrixWorld();novelSpine.getWorldPosition(projection);projection.project(camera);
- const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
- novelTag.style.left=x+'px';novelTag.style.top=y+'px';
- novelTag.hidden=currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open||novelDialog.open||x<35||x>stage.clientWidth-35||y<48||y>stage.clientHeight-38;
+ camera.updateMatrixWorld();
+ for(const [spine,tag] of [[novelSpine,novelTag],[sequelSpine,sequelTag]]){
+  if(!spine){tag.hidden=true;continue;}
+  spine.getWorldPosition(projection);projection.project(camera);
+  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
+  tag.style.left=x+'px';tag.style.top=y+'px';
+  tag.hidden=currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open||novelDialog.open||x<35||x>stage.clientWidth-35||y<48||y>stage.clientHeight-38;
+ }
 }
 function placeShelfBookTag(){
  const blocked=currentRoom!=='study'||document.hidden||diary.open||letter.open||fieldbook.open||novelDialog.open;
@@ -1781,9 +1793,9 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
-  if(p?.userData.item==='novel-book'){
+  if(p?.userData.item==='novel-book'||p?.userData.item==='sequel-book'){
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
-   for(let q=nearest?.object;q;q=q.parent)if(q===novelBook)return 'novel-book';
+   for(let q=nearest?.object;q;q=q.parent){if(q===novelBook)return 'novel-book';if(q===sequelBook)return 'sequel-book';}
    continue;
   }
   if(p?.userData.item==='shelf-book'){
@@ -1882,7 +1894,8 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='moonfeather-static'){if(previewConflict){feedback('月羽 · 请单独开启一种实验模式',e.clientX,e.clientY);return}if(tailRequested){tailAction(e.clientX,e.clientY);return}if(naturalTailAllowed){beginNaturalTail(e.clientX,e.clientY);return}if(routeRequested){routeAction(e.clientX,e.clientY);return}if(walkRequested){walkAction(e.clientX,e.clientY);return}if(idlePreview){feedback('月羽 · '+idlePreview.toggle(),e.clientX,e.clientY);return}if(facePreview){feedback('月羽 · '+facePreview.next(),e.clientX,e.clientY);return}const gazeLabel=gazePreview?.next();feedback(gazeLabel?'月羽 · '+gazeLabel:(gazeRequested&&stage.dataset.gaze==='unsupported'?'月羽 · 当前保持静态目光':'月羽 · 静态站姿'),e.clientX,e.clientY);return}
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
- if(name==='novel-book'){novelReader.open();return}
+ if(name==='novel-book'){novelReader.open(0);return}
+ if(name==='sequel-book'){novelReader.open(1);return}
  if(name==='shelf-book'){const note=toggleShelfBook();if(note)feedback(note,e.clientX,e.clientY);placeShelfBookTag();return}
  if(name==='laptop-latch'){const note=toggleLaptopLid();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
  if(name==='laptop'){const note=toggleLaptop();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
