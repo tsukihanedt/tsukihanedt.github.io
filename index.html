@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20261229-wash1"><link rel="stylesheet" href="novel-reader.css?v=3"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20270102-start1"><link rel="stylesheet" href="novel-reader.css?v=3"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
 <body><main class="shell">
 <header class="mast"><div class="identity"><span class="mark" aria-hidden="true">☾</span><div><p class="eyebrow"><span id="room-heading">TSUKIHANE / ROOM 01</span></p><h1>月羽的小窝<span> · </span><span id="room-title">月夜书房</span></h1></div></div><div class="status"><span></span><span id="time-label">夜间</span><span class="status-sep"></span><span>小龙的私人角落</span></div></header>
-<section class="room" id="stage" aria-label="可以旋转的三维房间">
+<section class="room" id="stage" aria-label="可以旋转的三维房间" aria-busy="true">
   <div class="stage-head"><div><p class="eyebrow">A LITTLE PLACE TO CALL HOME</p><p class="stage-note">窗边，书桌，朋友来时留一盏灯</p></div><button id="light" class="pill" aria-pressed="false"><span aria-hidden="true">☀</span> 白天</button></div>
   <canvas id="scene" aria-label="月羽的小书房"></canvas>
   <button id="diary-tag" class="diary-tag" type="button" aria-label="打开桌上的月羽日记" title="打开桌上的月羽日记">☾ 日记</button>
@@ -27,7 +27,12 @@
   <button id="tea-tag" class="tea-tag" type="button" hidden aria-label="小口喝茶（剩余 3 / 3）">小口喝茶（剩余 3 / 3）</button>
   <button id="walk-tag" class="walk-tag" type="button" aria-label="原地走步动作预览（开始或停止）" aria-pressed="false" hidden>原地走步预览</button>
   <div id="object-tip" class="object-tip" aria-live="polite" hidden></div>
-  <div class="loading" id="loading">正在布置小窝…</div>
+  <div class="loading" id="loading" role="status" aria-live="polite">
+    <div class="room-loading-card"><span class="room-loading-mark" aria-hidden="true">☾</span>
+      <strong>正在准备月羽的小窝</strong><p id="loading-message">正在加载人物和房间，准备好后一起展示…</p>
+      <button id="loading-retry" type="button" hidden>重新加载</button>
+    </div>
+  </div>
   <div class="hint" id="hint">拖动旋转 · 双指或滚轮缩放 · 点击家具</div>
   <div class="camera" aria-label="视角控制"><button id="left" title="向左旋转" aria-label="向左旋转">↶</button><button id="reset" title="恢复视角" aria-label="恢复视角">⌂</button><button id="right" title="向右旋转" aria-label="向右旋转">↷</button></div>
 </section>
@@ -78,4 +83,5 @@
  <article id="novel-page" class="novel-page" tabindex="-1" aria-live="polite"><p id="novel-status">正在翻开书页…</p></article>
  <nav class="novel-nav" aria-label="小说翻页"><button id="novel-prev" type="button">← 上一页</button><span id="novel-progress"></span><button id="novel-next" type="button">下一页 →</button></nav>
 </dialog>
-<script type="module" src="room.js?v=20270101-serial1"></script></body></html>
+<script src="room-startup.js?v=20270102-start1"></script>
+<script type="module" src="room.js?v=20270102-start1" onerror="window.dispatchEvent(new Event('moon-room-load-error'))"></script></body></html>

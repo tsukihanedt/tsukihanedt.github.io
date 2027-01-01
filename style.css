@@ -100,3 +100,12 @@
 .wash-tag:focus-visible{opacity:1;pointer-events:auto;outline:2px solid #8b76c5;outline-offset:2px}
 .wash-tag[hidden]{display:none}
 @media(max-width:700px){.wash-tag{min-height:44px}}
+
+/* Full opaque startup cover: the room and character are revealed together. */
+.loading{z-index:20;background:#e9e1f0;pointer-events:auto;text-align:center;padding:20px}
+.room-loading-card{display:grid;justify-items:center;gap:10px;max-width:340px;padding:24px;color:#5b4c76}
+.room-loading-mark{font:40px/1 Georgia,serif;color:#9478bc}
+.room-loading-card strong{font-size:19px}
+.room-loading-card p{font-size:14px;line-height:1.6;margin:0;color:#6f6284}
+#loading-retry{border:1px solid #bba8cf;background:#fff9ff;border-radius:12px;padding:9px 16px;color:#614b7b}
+#loading-retry[hidden],.loading[hidden]{display:none}
