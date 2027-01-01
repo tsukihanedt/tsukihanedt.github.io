@@ -1,0 +1,16 @@
+.novel-book-tag{position:absolute;z-index:5;transform:translate(-50%,-100%);opacity:0;pointer-events:none;padding:6px 10px;min-height:36px;border-radius:999px;background:#fff7ee;color:#624f8b;border:1px solid #d6c5e7;font:inherit;font-size:.73rem;white-space:nowrap}
+.novel-book-tag:focus-visible{opacity:1;pointer-events:auto;outline:2px solid #8b76c5;outline-offset:2px}.novel-book-tag[hidden]{display:none}
+.novel-reader{padding:0;width:min(720px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);border:1px solid #c9b4ca;border-radius:18px;background:#fbf1df;color:#433748;box-shadow:0 18px 70px #30254170;overflow:hidden}
+.novel-reader[open]{display:flex;flex-direction:column}.novel-reader::backdrop{background:#352a4b80;backdrop-filter:blur(4px)}
+.novel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 25px 10px;background:#eee0ed;border-bottom:1px solid #dbc9d4}
+.novel-head p{font:700 11px Georgia,serif;letter-spacing:.15em;color:#796087;margin:0 0 4px}.novel-head h2{margin:0;font:700 23px Georgia,'Noto Serif SC',serif;color:#584362}
+.novel-reader button,.novel-reader select{font:inherit;color:#624d70;background:#fff8ec;border:1px solid #d7c0ca;border-radius:9px;min-height:42px;padding:8px 13px}
+#novel-close{min-width:42px;border-radius:50%;font-size:22px;padding:0}.novel-reader button:disabled{opacity:.4;cursor:default}
+.novel-controls{display:flex;align-items:center;gap:10px;padding:10px 25px;color:#77637c;font-size:13px}.novel-controls select{min-width:0;max-width:100%;flex:1}
+.novel-page{overflow:auto;min-height:100px;max-height:55dvh;padding:4px 29px 14px;font:16px/1.9 Georgia,'Noto Serif SC','Songti SC',serif;overscroll-behavior:contain;scrollbar-gutter:stable}
+.novel-page h3{font-size:19px;color:#705779;margin:7px 0 12px}.novel-page p{margin:0 0 .85em;text-indent:2em;overflow-wrap:anywhere}
+.novel-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 22px;border-top:1px solid #dbc9d4;color:#796581;font-size:13px}
+.novel-reader :focus-visible{outline:2px solid #8769a6;outline-offset:2px}
+@media(max-width:700px){.novel-head{padding:12px 15px 9px}.novel-head h2{font-size:19px}.novel-controls{padding:8px 15px}.novel-page{padding:2px 16px 9px;font-size:15px;line-height:1.85;max-height:53dvh}.novel-nav{padding:9px 12px}.novel-reader button{min-height:44px;padding:7px 9px}.novel-nav span{font-size:11px}}
+/* A finger needs a larger target than a narrow book spine on small screens. */
+@media(max-width:700px){.novel-book-tag{opacity:1;pointer-events:auto;min-height:44px;box-shadow:0 3px 12px #67558135}}
