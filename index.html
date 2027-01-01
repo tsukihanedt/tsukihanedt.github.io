@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20261229-wash1"><link rel="stylesheet" href="novel-reader.css?v=2"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20261229-wash1"><link rel="stylesheet" href="novel-reader.css?v=3"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
 <body><main class="shell">
 <header class="mast"><div class="identity"><span class="mark" aria-hidden="true">☾</span><div><p class="eyebrow"><span id="room-heading">TSUKIHANE / ROOM 01</span></p><h1>月羽的小窝<span> · </span><span id="room-title">月夜书房</span></h1></div></div><div class="status"><span></span><span id="time-label">夜间</span><span class="status-sep"></span><span>小龙的私人角落</span></div></header>
 <section class="room" id="stage" aria-label="可以旋转的三维房间">
@@ -14,6 +14,7 @@
   <button id="bed-prep-tag" class="wash-tag" type="button" hidden aria-label="整理床上的玩偶和软垫">整理床上的玩偶和软垫</button>
   <button id="laptop-lid-tag" class="wash-tag" type="button" hidden aria-label="合上电脑盖子" aria-expanded="true" aria-disabled="false">合上电脑盖子</button>
   <button id="laptop-power-tag" class="wash-tag" type="button" hidden aria-label="让电脑屏幕休眠" aria-pressed="true">让电脑屏幕休眠</button>
+  <button id="serial-book-tag" class="novel-book-tag serial-book-tag" type="button" hidden aria-label="阅读连载潮汐以北">读连载</button>
   <button id="sequel-book-tag" class="novel-book-tag sequel-book-tag" type="button" hidden aria-label="阅读潮汐不替人保密">读续篇</button>
   <button id="novel-book-tag" class="novel-book-tag" type="button" hidden aria-label="阅读书架上的屠龙勇士与龙私奔">读小说</button>
   <button id="shelf-book-tag" class="wash-tag" type="button" hidden aria-label="抽出月下札记作书签" aria-pressed="false">抽出月下札记作书签</button>
@@ -72,9 +73,9 @@
 </dialog>
 <dialog id="novel-reader" class="novel-reader" aria-labelledby="novel-title">
  <header class="novel-head"><div><p>MOON LIBRARY</p><h2 id="novel-title">屠龙勇士与龙私奔</h2></div><button id="novel-close" type="button" aria-label="合上小说">×</button></header>
- <div class="novel-controls"><label for="novel-volume">藏书</label><select id="novel-volume"><option value="0">屠龙勇士与龙私奔</option><option value="1">潮汐不替人保密</option></select></div>
+ <div class="novel-controls"><label for="novel-volume">藏书</label><select id="novel-volume"><option value="0">屠龙勇士与龙私奔</option><option value="1">潮汐不替人保密</option><option value="2">潮汐以北（连载）</option></select></div>
  <div class="novel-controls"><label for="novel-chapter">章节</label><select id="novel-chapter"></select></div>
  <article id="novel-page" class="novel-page" tabindex="-1" aria-live="polite"><p id="novel-status">正在翻开书页…</p></article>
  <nav class="novel-nav" aria-label="小说翻页"><button id="novel-prev" type="button">← 上一页</button><span id="novel-progress"></span><button id="novel-next" type="button">下一页 →</button></nav>
 </dialog>
-<script type="module" src="room.js?v=20270101-sequel1"></script></body></html>
+<script type="module" src="room.js?v=20270101-serial1"></script></body></html>

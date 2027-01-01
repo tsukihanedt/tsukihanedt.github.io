@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from './OrbitControls.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
-import { createNovelReader } from './novel-reader.mjs?v=2';
+import { createNovelReader } from './novel-reader.mjs?v=3';
 const novelDialog=document.querySelector('#novel-reader');
 const novelTag=document.querySelector('#novel-book-tag');
 const sequelTag=document.querySelector('#sequel-book-tag');
+const serialTag=document.querySelector('#serial-book-tag');
 
 let canvas=document.querySelector('#scene');const stage=document.querySelector('#stage'), loading=document.querySelector('#loading');
 const scene=new THREE.Scene();
@@ -285,7 +286,7 @@ const lib=grp('library',-3.98,0,-2.30);box(lib,.74,3.43,2.28,0,1.77,0,C.wood,.07
 box(lib,.89,.15,2.43,.04,3.52,0,0xe2bea7,.045);
 for(const z of [-1.067,1.067])box(lib,.69,3.28,.12,.10,1.76,z,C.woodDark,.025);
 for(const y of [.18,1.0,1.85,2.69,3.40])box(lib,.74,.11,2.08,.09,y,0,C.wood,.025);
-let shelfBook,novelBook,novelSpine,sequelBook,sequelSpine;
+let shelfBook,novelBook,novelSpine,sequelBook,sequelSpine,serialBook,serialSpine;
 const novelSpineTexture=texture(96,420,(g,w,h)=>{
  g.fillStyle='#685078';g.fillRect(0,0,w,h);g.strokeStyle='#d8b883';g.lineWidth=3;
  g.strokeRect(7,8,w-14,h-16);g.fillStyle='#f1d79f';g.textAlign='center';g.font='bold 39px "Noto Serif SC", serif';
@@ -298,15 +299,22 @@ const sequelSpineTexture=texture(96,420,(g,w,h)=>{
  [...'潮汐保密'].forEach((c,i)=>g.fillText(c,w/2,105+i*62));
  for(const y of [30,h-30]){g.beginPath();g.arc(w/2,y,7,0,Math.PI*2);g.fill();}
 });
+const serialSpineTexture=texture(96,420,(g,w,h)=>{
+ g.fillStyle='#916345';g.fillRect(0,0,w,h);g.strokeStyle='#e7cb91';g.lineWidth=3;
+ g.strokeRect(7,8,w-14,h-16);g.fillStyle='#f5e4ba';g.textAlign='center';g.font='bold 38px "Noto Serif SC", serif';
+ [...'潮汐以北'].forEach((c,i)=>g.fillText(c,w/2,105+i*62));
+ for(const y of [30,h-30]){g.beginPath();g.arc(w/2,y,7,0,Math.PI*2);g.fill();}
+});
 for(let shelf=0;shelf<4;shelf++){let z=-.94;const max=shelf===3?.63:.75;for(let j=0;j<10&&z<.9;j++){
  const w=.11+rand()*.15,h=.29+rand()*(max-.29),depth=.42+rand()*.11;
  const books=[0xf3d1b1,0xb9a7d7,0x829d9d,0xf1ece1,0x9279b4,0xd8a0ad,0xd0b782];
  const y=[.235,1.055,1.905,2.745][shelf]+h/2;
- const isNovel=shelf===2&&j===1,isSequel=shelf===2&&j===2;
- const parent=shelf===1&&j===1?(shelfBook=grp("shelf-book",0,0,0,lib)):isNovel?(novelBook=grp("novel-book",0,0,0,lib)):isSequel?(sequelBook=grp("sequel-book",0,0,0,lib)):lib;
- box(parent,depth,h,w-.018,.20,y,z+w/2,isNovel?0x685078:isSequel?0x426f72:books[(j+shelf*3)%books.length],.016);
+ const isNovel=shelf===2&&j===1,isSequel=shelf===2&&j===2,isSerial=shelf===2&&j===3;
+ const parent=shelf===1&&j===1?(shelfBook=grp("shelf-book",0,0,0,lib)):isNovel?(novelBook=grp("novel-book",0,0,0,lib)):isSequel?(sequelBook=grp("sequel-book",0,0,0,lib)):isSerial?(serialBook=grp("serial-book",0,0,0,lib)):lib;
+ box(parent,depth,h,w-.018,.20,y,z+w/2,isNovel?0x685078:isSequel?0x426f72:isSerial?0x916345:books[(j+shelf*3)%books.length],.016);
  if(isNovel){novelSpine=plane(parent,w-.022,h-.035,.20+depth/2+.012,y,z+w/2,tMat(novelSpineTexture),0,Math.PI/2);}
  else if(isSequel){sequelSpine=plane(parent,w-.022,h-.035,.20+depth/2+.012,y,z+w/2,tMat(sequelSpineTexture),0,Math.PI/2);}
+ else if(isSerial){serialSpine=plane(parent,w-.022,h-.035,.20+depth/2+.012,y,z+w/2,tMat(serialSpineTexture),0,Math.PI/2);}
  else box(parent,.015,.022,w*.78,.20+depth/2+.006,y+h*.26,z+w/2,0xeee4ce,.005);
  z+=w;
 }}
@@ -1539,6 +1547,7 @@ const novelReader=createNovelReader({
 });
 novelTag.addEventListener('click',()=>novelReader.open(0));
 sequelTag.addEventListener('click',()=>novelReader.open(1));
+serialTag.addEventListener('click',()=>novelReader.open(2));
 function closeDiary(){if(diary.open)diary.close()}
 diary.addEventListener('close',()=>{walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();placeTeaTag();coverTarget=0;if(software){journalCover.rotation.z=0;renderer.force=true}tag.hidden=false;tag.focus()});
 document.querySelector('#diary-close').addEventListener('click',closeDiary);
@@ -1653,7 +1662,7 @@ function placeLaptopTags(){
 }
 function placeNovelTag(){
  camera.updateMatrixWorld();
- for(const [spine,tag] of [[novelSpine,novelTag],[sequelSpine,sequelTag]]){
+ for(const [spine,tag] of [[novelSpine,novelTag],[sequelSpine,sequelTag],[serialSpine,serialTag]]){
   if(!spine){tag.hidden=true;continue;}
   spine.getWorldPosition(projection);projection.project(camera);
   const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
@@ -1793,9 +1802,9 @@ function pick(clientX,clientY){
  const active=Object.values(groups).filter(g=>{if(currentRoom==='bath'&&!curtainOpen&&(g===tub||g===shower))return false;for(let n=g;n;n=n.parent)if(!n.visible)return false;return true});
  const hits=ray.intersectObjects(active,true).filter(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true});
  for(const h of hits){let p=h.object;while(p&&!p.userData.item)p=p.parent;
-  if(p?.userData.item==='novel-book'||p?.userData.item==='sequel-book'){
+  if(p?.userData.item==='novel-book'||p?.userData.item==='sequel-book'||p?.userData.item==='serial-book'){
    const nearest=ray.intersectObjects(room01.children,true).find(k=>{for(let n=k.object;n;n=n.parent)if(!n.visible)return false;return true;});
-   for(let q=nearest?.object;q;q=q.parent){if(q===novelBook)return 'novel-book';if(q===sequelBook)return 'sequel-book';}
+   for(let q=nearest?.object;q;q=q.parent){if(q===novelBook)return 'novel-book';if(q===sequelBook)return 'sequel-book';if(q===serialBook)return 'serial-book';}
    continue;
   }
   if(p?.userData.item==='shelf-book'){
@@ -1896,6 +1905,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
  if(name==='novel-book'){novelReader.open(0);return}
  if(name==='sequel-book'){novelReader.open(1);return}
+ if(name==='serial-book'){novelReader.open(2);return}
  if(name==='shelf-book'){const note=toggleShelfBook();if(note)feedback(note,e.clientX,e.clientY);placeShelfBookTag();return}
  if(name==='laptop-latch'){const note=toggleLaptopLid();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}
  if(name==='laptop'){const note=toggleLaptop();if(note)feedback(note,e.clientX,e.clientY);placeLaptopTags();return}

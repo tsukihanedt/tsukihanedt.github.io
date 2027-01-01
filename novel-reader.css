@@ -16,3 +16,5 @@
 @media(max-width:700px){.novel-book-tag{opacity:1;pointer-events:auto;min-height:44px;box-shadow:0 3px 12px #67558135}}
 
 .sequel-book-tag{background:#eef3df;color:#3b6665;border-color:#91aca0}
+
+.serial-book-tag{background:#fcf0d5;color:#805a3e;border-color:#c9a779}

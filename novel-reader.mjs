@@ -18,7 +18,8 @@ export function createNovelReader({dialog,canOpen=()=>true,onOpen=()=>{},onClose
  const volumeSelect=find('volume'), title=find('title'), chapter=find('chapter'), page=find('page'), prev=find('prev'), next=find('next'), progress=find('progress'), close=find('close');
  const books=[
   {title:'屠龙勇士与龙私奔',url:'./novel-story.json?v=1',key:'tsukihane-novel-dragon-v1'},
-  {title:'潮汐不替人保密',url:'./novel-sequel.json?v=20270101',key:'tsukihane-novel-tide-v1'}
+  {title:'潮汐不替人保密',url:'./novel-sequel.json?v=20270101',key:'tsukihane-novel-tide-v1'},
+  {title:'潮汐以北',url:'./novel-series3.json?v=20270101',key:'tsukihane-novel-north-v1'}
  ];
  const cache=new Map(), small=matchMedia('(max-width: 700px)');
  let volume=0, story=null, chapterIndex=0,pageIndex=0,pages=[],offset=0,request=0;
@@ -50,7 +51,7 @@ export function createNovelReader({dialog,canOpen=()=>true,onOpen=()=>{},onClose
   offset=pages[pageIndex].start;render();
  }
  async function selectVolume(n){
-  volume=n===1?1:0;const token=++request;
+  volume=Number.isInteger(n)&&n>=0&&n<books.length?n:0;const token=++request;
   story=null;pages=[];chapterIndex=pageIndex=offset=0;
   title.textContent=books[volume].title;volumeSelect.value=String(volume);
   chapter.replaceChildren();page.textContent='正在翻开书页…';prev.disabled=next.disabled=chapter.disabled=true;progress.textContent='';

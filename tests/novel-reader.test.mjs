@@ -67,9 +67,10 @@ test('room novel tag is initialized before its first top-level use', async () =>
 
 test('both volumes have independent progress and readable complete chapters', async () => {
   const { readFile } = await import('node:fs/promises');
-  const books = await Promise.all(['novel-story.json','novel-sequel.json'].map(async p=>JSON.parse(await readFile(new URL('../'+p,import.meta.url),'utf8'))));
+  const books = await Promise.all(['novel-story.json','novel-sequel.json','novel-series3.json'].map(async p=>JSON.parse(await readFile(new URL('../'+p,import.meta.url),'utf8'))));
   assert.equal(books[0].chapters.length,9);
   assert.equal(books[1].chapters.length,19);
+  assert.equal(books[2].chapters.length,1);
   const han=books[1].chapters.map(c=>c.body).join('').match(/[\u4e00-\u9fff]/g).length;
   assert.ok(han>=30000);
   for(const b of books)for(const c of b.chapters)for(const size of [500,900]){
@@ -87,7 +88,7 @@ test('both volumes have independent progress and readable complete chapters', as
   const dialog=new El(), media=new EventTarget(), store={};media.matches=false;
   globalThis.document={createElement:()=>new El()};globalThis.matchMedia=()=>media;
   globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v};
-  globalThis.fetch=async url=>({ok:true,json:async()=>books[url.includes('sequel')?1:0]});
+  globalThis.fetch=async url=>({ok:true,json:async()=>books[url.includes('series3')?2:url.includes('sequel')?1:0]});
   const el=id=>dialog.querySelector('#novel-'+id);
   const reader=createNovelReader({dialog});await reader.open(1);
   assert.equal(el('title').textContent,'潮汐不替人保密');
@@ -97,6 +98,9 @@ test('both volumes have independent progress and readable complete chapters', as
   assert.equal(el('title').textContent,'屠龙勇士与龙私奔');
   el('volume').value='1';el('volume').dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,0));
   assert.equal(el('page').children[0].textContent,books[1].chapters[18].title);
+  el('volume').value='2';el('volume').dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,0));
+  assert.equal(el('title').textContent,'潮汐以北');
+  assert.equal(el('page').children[0].textContent,books[2].chapters[0].title);
   dialog.close();await reader.open(0);
   assert.equal(el('page').children[0].textContent,books[0].chapters[0].title);
 });
