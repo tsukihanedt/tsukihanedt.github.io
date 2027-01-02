@@ -18,3 +18,19 @@
 .sequel-book-tag{background:#eef3df;color:#3b6665;border-color:#91aca0}
 
 .serial-book-tag{background:#fcf0d5;color:#805a3e;border-color:#c9a779}
+
+/* Keep the scene quiet: objects, not captions, are the pointer targets. */
+.mast .eyebrow,.stage-head>div,.hint,.status,footer>span:first-child{display:none}
+footer{justify-content:flex-end}
+.novel-book-tag:not(:focus-visible){opacity:0!important;pointer-events:none!important}
+.reader-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 25px 10px;color:#77637c;font:13px system-ui,sans-serif}
+.reader-tools label{display:flex;align-items:center;gap:5px}
+.reader-tools select,.reader-tools button{min-height:36px;padding:5px 8px;border-radius:8px}
+.novel-reader{--reader-font:18px;--reader-bg:#fbf1df;--reader-ink:#433748}
+.novel-reader[data-paper="light"]{--reader-bg:#fff;--reader-ink:#28272c}
+.novel-reader[data-paper="night"]{--reader-bg:#292635;--reader-ink:#e9e0ef}
+.novel-reader,.novel-page{background:var(--reader-bg);color:var(--reader-ink)}
+.novel-page{font-size:var(--reader-font)}
+.novel-reader[data-paper="night"] .novel-head,.novel-reader[data-paper="night"] .novel-controls,.novel-reader[data-paper="night"] .reader-tools,.novel-reader[data-paper="night"] .novel-nav{background:#373244;color:#e9e0ef}
+.novel-reader[data-paper="night"] .novel-head h2,.novel-reader[data-paper="night"] .novel-page h3{color:#e9d7f0}
+@media(max-width:700px){.reader-tools{padding:0 12px 8px;gap:5px}.reader-tools select,.reader-tools button{min-height:34px}.novel-controls{padding-top:5px;padding-bottom:5px}}

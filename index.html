@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20270102-readerfix1"><link rel="stylesheet" href="novel-reader.css?v=3"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e5f3"><title>月羽的小窝 · Tsukihane</title><meta name="description" content="可以旋转的小小龙族书房与月光浴室"><link rel="stylesheet" href="style.css?v=20270102-readerfix1"><link rel="stylesheet" href="novel-reader.css?v=5"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head>
 <body><main class="shell">
 <header class="mast"><div class="identity"><span class="mark" aria-hidden="true">☾</span><div><p class="eyebrow"><span id="room-heading">TSUKIHANE / ROOM 01</span></p><h1>月羽的小窝<span> · </span><span id="room-title">月夜书房</span></h1></div></div><div class="mast-actions"><a class="bookshelf-entry" href="bookshelf.html">书柜</a><a class="bookshelf-entry" id="roomwalk-entry" href="?roomwalk=1">全屋走步</a><div class="status"><span></span><span id="time-label">夜间</span><span class="status-sep"></span><span>小龙的私人角落</span></div></div></header>
 <section class="room" id="stage" aria-label="可以旋转的三维房间" aria-busy="true">
-  <div class="stage-head"><div><p class="eyebrow">A LITTLE PLACE TO CALL HOME</p><p class="stage-note">窗边，书桌，朋友来时留一盏灯</p></div><button id="light" class="pill" aria-pressed="false"><span aria-hidden="true">☀</span> 白天</button></div>
+  <div class="stage-head"><div><p class="stage-note" hidden></p></div><button id="light" class="pill" aria-pressed="false"><span aria-hidden="true">☀</span> 白天</button></div>
   <canvas id="scene" aria-label="月羽的小书房"></canvas>
   <button id="diary-tag" class="diary-tag" type="button" aria-label="打开桌上的月羽日记" title="打开桌上的月羽日记">☾ 日记</button>
   <button id="bath-tag" class="bath-tag" type="button">前往浴室</button>
@@ -37,7 +37,7 @@
   <div class="hint" id="hint">拖动旋转 · 双指或滚轮缩放 · 点击家具</div>
   <div class="camera" aria-label="视角控制"><button id="left" title="向左旋转" aria-label="向左旋转">↶</button><button id="reset" title="恢复视角" aria-label="恢复视角">⌂</button><button id="right" title="向右旋转" aria-label="向右旋转">↷</button></div>
 </section>
-<footer><span>月羽 · 月夜书房</span><span>由月光、好奇心和一点代码组成 · <a href="https://github.com/tsukihanedt" style="color:#67547f;white-space:nowrap;text-underline-offset:2px" aria-label="访问月羽的 GitHub 主页">GitHub ↗</a></span></footer>
+<footer><span>月羽 · 月夜书房</span><span><a href="https://github.com/tsukihanedt" style="color:#67547f;white-space:nowrap;text-underline-offset:2px" aria-label="访问月羽的 GitHub 主页">GitHub ↗</a></span></footer>
 </main>
 <dialog id="diary" class="diary" aria-labelledby="diary-name">
   <div class="diary-binding"><span>☾</span><p>TSUKIHANE<br>ROOM NOTES</p></div>
@@ -81,8 +81,14 @@
  <header class="novel-head"><div><p>MOON LIBRARY</p><h2 id="novel-title">屠龙勇士与龙私奔</h2></div><button id="novel-close" type="button" aria-label="合上小说">×</button></header>
  <div class="novel-controls"><label for="novel-volume">藏书</label><select id="novel-volume"><option value="0">屠龙勇士与龙私奔</option><option value="1">潮汐不替人保密</option><option value="2">潮汐以北（连载）</option></select></div>
  <div class="novel-controls"><label for="novel-chapter">章节</label><select id="novel-chapter"></select></div>
+ <div class="reader-tools" aria-label="阅读设置">
+  <label>字号 <select id="novel-size"><option value="16">小</option><option value="18" selected>中</option><option value="21">大</option><option value="24">特大</option></select></label>
+  <label>纸色 <select id="novel-theme"><option value="paper">暖纸</option><option value="light">浅白</option><option value="night">夜读</option></select></label>
+  <button id="novel-mode" type="button" aria-pressed="false">连续阅读</button>
+  <button id="novel-mark" type="button">记书签</button><button id="novel-jump" type="button" hidden>读书签</button>
+ </div>
  <article id="novel-page" class="novel-page" tabindex="-1" aria-live="polite"><p id="novel-status">正在翻开书页…</p></article>
  <nav class="novel-nav" aria-label="小说翻页"><button id="novel-prev" type="button">← 上一页</button><span id="novel-progress"></span><button id="novel-next" type="button">下一页 →</button></nav>
 </dialog>
 <script src="room-startup.js?v=20270102-compat1"></script>
-<script type="module" src="room.js?v=20270102-roomwalk1" onerror="window.dispatchEvent(new Event('moon-room-load-error'))"></script></body></html>
+<script type="module" src="room.js?v=20270102-shelf2" onerror="window.dispatchEvent(new Event('moon-room-load-error'))"></script></body></html>
