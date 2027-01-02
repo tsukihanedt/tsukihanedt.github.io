@@ -70,6 +70,7 @@ function enumerateRoutes(from,goal,data,safe,firstOnly=false){
 export function planBoundedRoute(from,goal,data,safe){
  return enumerateRoutes(from,goal,data,safe)[0]??null;
 }
+export function fitRoomGait(from,goal,data,safe){return enumerateRoutes(from,goal,data,safe,true)[0]??null;}
 export function edge(base,u0=0,u1=1,retreat=false){
  return {base,u0,u1,retreat,kind:base.kind,patch:base.patch,plant:base.plant,phase0:base.phase0,
   from:sampleSegment(base,u0),to:sampleSegment(base,u1),duration:base.duration*Math.abs(u1-u0)};
@@ -118,10 +119,10 @@ export function makeRugNav(T,{room,avatar,rug}){
  };
  safe.margin=margin;return {safe,margin,boxes,origin:xy(origin.x,origin.z)};
 }
-export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,room,rug,active=()=>true,onStateChange=()=>{},doc=document,win=window,motion=matchMedia('(prefers-reduced-motion: reduce)'),fetcher=fetch}){
+export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,room,rug,navigation=null,refreshNavigation=null,groundPose=null,maxTrail=MAX_TRAIL,planRoute=(from,to,data,nav)=>planBoundedRoute(from,to,data,nav.safe),active=()=>true,onStateChange=()=>{},doc=document,win=window,motion=matchMedia('(prefers-reduced-motion: reduce)'),fetcher=fetch}){
  let walk=null,disposed=false,blockedReason=null,queue=[],current=null,held=null,t=0,last=null,renderCost=0,stopRequested=false,state='loading',goal=null,lastPlan=null;
  const place=loaded.placement,initial={x:place.position.x,z:place.position.z,yaw:place.rotation.y},baseY=place.position.y;
- const nav=makeRugNav(T,{room,avatar:place,rug}), graph=new RetreatGraph(initial);
+ let nav=navigation||makeRugNav(T,{room,avatar:place,rug});const graph=new RetreatGraph(initial);
  const pos=()=>({x:place.position.x,z:place.position.z,yaw:place.rotation.y});
  const reason=()=>motion.matches?'reduced-motion':doc.hidden?'hidden-paused':!active()?'room-paused':null;
  const update=()=>{stage.dataset.avatarRoute=disposed?'static-fallback':blockedReason||state;onStateChange();if(software)renderer.force=true;};
@@ -142,7 +143,7 @@ export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,ro
  }
  function park(){
   // This is called only at an authored neutral endpoint, never mid-step.
-  walk?.reset();queue=[];current=null;held=null;t=0;last=null;goal=null;stopRequested=false;state='stopped';update();
+  walk?.reset();place.position.y=baseY;place.updateMatrixWorld(true);groundPose?.({placement:place,model:loaded.model,bones:walk.bones,baseY});queue=[];current=null;held=null;t=0;last=null;goal=null;stopRequested=false;state='stopped';update();
  }
  function hold(){
   if(current&&walk&&!walk.disposed){
@@ -177,7 +178,7 @@ export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,ro
  function apply(e,u){
   const seg=e.base??e;u=e.base?e.u0+(e.u1-e.u0)*u:u;
   const p=sampleSegment(seg,u);if(!nav.safe(p))throw Error('route clearance failed');
-  place.position.set(p.x,baseY,p.z);place.rotation.y=p.yaw;place.updateMatrixWorld(true);applyPose(seg,u);
+  place.position.set(p.x,baseY,p.z);place.rotation.y=p.yaw;place.updateMatrixWorld(true);applyPose(seg,u);groundPose?.({placement:place,model:loaded.model,bones:walk.bones,baseY});
  }
  function next(){
   const done=current;
@@ -205,26 +206,28 @@ export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,ro
   lastPlan=p;goal=p.arrival;queue=entries;stopRequested=stopAtAnchor;try{next();return label}catch(e){console.warn('World route launch refused:',e.message);dispose();return'走步暂不可用'}
  }
  function home(){
+  if(refreshNavigation&&graph.trail.some(e=>!validSegment(e.base,nav.safe)))return '原路已被挡住，请先移开障碍';
   if(!graph.size)return'已经在地毯中央';
   const entries=graph.retreat();
   return launch({segments:entries,goal:initial,arrival:initial,error:0,retreat:true},entries,'沿已验证的原路稳稳回中央');
  }
  function moveTo(x,z){
   if(disposed)return'走步暂不可用';sync();if(blockedReason)return '当前保持暂停姿势';if(current)return'正在走，点人物停下再选位置';
+  if(refreshNavigation)nav=refreshNavigation();
   const target=xy(x,z);
   if(dist(target,initial)<.12)return home();
   let p=null;
   // A suspended non-neutral pose must follow the existing certified graph.
   // Starting a new gait from unrelated neutral bones would produce a visible jump.
-  if(!held&&graph.size<MAX_TRAIL)p=planBoundedRoute(pos(),target,data,nav.safe);
-  if(p)return launch(p,p.segments.map(s=>edge(s)),'沿地毯走过去');
+  if(!held&&graph.size<maxTrail)p=planRoute(pos(),target,data,nav);
+  if(p&&graph.size+p.segments.length<=maxTrail)return launch(p,p.segments.map(s=>edge(s)),'沿安全路线走过去');
   // A dead-end outward branch is not a trap: exact trail back to home is itself
   // a certified route, then continue from the original anchor if the target is reachable.
-  if(graph.size){
-   p=planBoundedRoute(initial,target,data,nav.safe);
-   if(p){const entries=[...graph.retreat(),...p.segments.map(s=>edge(s))];return launch({...p,viaHome:true,segments:entries},entries,'先沿原路回中央，再走过去');}
+  if(graph.size&&(!refreshNavigation||graph.trail.every(e=>validSegment(e.base,nav.safe)))){
+   p=planRoute(initial,target,data,nav);
+   if(p&&p.segments.length<=maxTrail){const entries=[...graph.retreat(),...p.segments.map(s=>edge(s))];return launch({...p,viaHome:true,segments:entries},entries,'先沿原路回中央，再走过去');}
   }
-  return'这个落脚点离安全路径太远，试试地毯中间';
+  return'这里暂时没有经过验证的落脚路线';
  }
  function stop(){
   if(disposed)return'走步暂不可用';sync();

@@ -1424,7 +1424,7 @@ function advanceBath(t){washPose(t);towelPose(t);soapPose(t);let dest=curtainOpe
 }
 function toggleShower(){showerOn=!showerOn;water.visible=showerOn;stage.dataset.shower=showerOn?'on':'off';lastBathSplash=-Infinity;if(software)renderer.force=true;placeTag();}
 function toggleTub(){tubOn=!tubOn;tubWater.visible=tubOn;stage.dataset.tub=tubOn?'filled':'empty';if(software)renderer.force=true;placeTag();}
-function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open||novelDialog.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();settleLaptopLid();settleShelfBook();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
+function switchRoom(to){if(to===currentRoom||diary.open||letter.open||fieldbook.open||novelDialog.open)return;currentRoom=to;const b=to==='bath';if(!b&&washOn)setWashTap(false);if(!b){settleTowel();settleSoap();}if(b){settleOrrery();settleDrawer();settleCushion();settleStudyShade();settleBedPrep();settleLaptopLid();settleShelfBook();}room01.visible=!b;bath.visible=b;stage.dataset.room=to;walkPreview?.sync();routePreview?.sync();tailPreview?.sync();syncNaturalTail();syncNaturalSmile();tip.hidden=true;document.querySelector('#room-heading').textContent=b?'TSUKIHANE / ROOM 02':'TSUKIHANE / ROOM 01';document.querySelector('#room-title').textContent=b?'月光浴室':'月夜书房';document.querySelector('.stage-note').textContent=b?'干湿分区 · 一室柔和月光':roomWalkRequested?'点空地选位置 · 点人物停步':'窗边，书桌，朋友来时留一盏灯';canvas.setAttribute('aria-label',b?'月羽的小浴室':'月羽的小书房');resetCamera();if(!b)teaPose(performance.now(),true);placeTag();if(!b){updateAmbience(performance.now(),new Date(),true);if(gazeWhenStudy){const run=gazeWhenStudy;gazeWhenStudy=null;run();}}if(software)renderer.force=true}
 
 // Small object-local feedback replaces the old collection panel. Only the diary
 // introduces a new full interaction; existing lamp action and furniture picking stay.
@@ -1639,7 +1639,7 @@ function placeBedPrepTag(){
 }
 function placeWalkTag(){
  const control=tailRequested?tailPreview:routeRequested?routePreview:walkPreview;
- if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路回到中央，或直接点击地毯选点':'回到安全的地毯中央，或直接点击地毯选点');}
+ if(routeRequested&&routeMarker){routeMarker.visible=!!routePreview?.goal&&currentRoom==='study'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open;if(routeMarker.visible){routeMarker.position.x=routePreview.goal.x-rug.position.x;routeMarker.position.z=routePreview.goal.z-rug.position.z;if(roomWalkRequested){const g=routePreview.goal;const onRug=Math.hypot((g.x-.25)/1.78,(g.z-.81)/1.49)<=1;routeMarker.position.y=(onRug?.084:.04)-rug.position.y+.009;}}walkTag.setAttribute('aria-label',control?.enabled?'在安全落脚点停下':control?.state==='suspended'?'从暂停姿势沿原路返回':roomWalkRequested?'回到起点，或点击空地选位置':'回到安全的地毯中央，或直接点击地毯选点');}
 
  if((!walkRequested&&!routeRequested&&!tailRequested)||!control||control.disposed||currentRoom!=='study'||diary.open||letter.open||fieldbook.open||novelDialog.open||document.hidden){walkTag.hidden=true;return}
  const avatar=groups['moonfeather-static'];if(!avatar){walkTag.hidden=true;return}
@@ -1647,10 +1647,10 @@ function placeWalkTag(){
  const x=(projection.x*.5+.5)*stage.clientWidth,y=(.5-projection.y*.5)*stage.clientHeight;
  walkTag.style.left=x+'px';walkTag.style.top=y+'px';
  walkTag.hidden=x<45||x>stage.clientWidth-45||y<55||y>stage.clientHeight-42;
- walkTag.textContent=tailRequested?(control.enabled?'正在摆尾':'轻轻摆尾'):routeRequested?(control.enabled?'停下来':control.state==='suspended'?'继续回中央':'回地毯中央'):(control.enabled?'停止原地走步':'原地走步预览');
+ walkTag.textContent=tailRequested?(control.enabled?'正在摆尾':'轻轻摆尾'):routeRequested?(control.enabled?'停下来':control.state==='suspended'?'继续回起点':roomWalkRequested?'回到起点':'回地毯中央'):(control.enabled?'停止原地走步':'原地走步预览');
  if(tailRequested)walkTag.setAttribute('aria-label',walkTag.textContent);walkTag.setAttribute('aria-pressed',String(control.enabled));walkTag.setAttribute('aria-disabled',String(!!control.blockedReason));
 }
-function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'地毯行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
+function routeAction(x,y,fromButton=false){const msg=routePreview?(routePreview.enabled||!fromButton?routePreview.stop():routePreview.moveTo(routePreview.nav.origin.x,routePreview.nav.origin.z)):'行走暂不可用';feedback('月羽 · '+msg,x,y);placeWalkTag()}
 function tailAction(x,y){feedback('月羽 · '+(tailPreview?tailPreview.start():stage.dataset.avatarTail==='loading'?'摆尾预览加载中':'摆尾暂不可用 · 保持静态站姿'),x,y);placeWalkTag()}
 function walkAction(x,y){if(walkPreview){feedback('月羽 · '+walkPreview.toggle(),x,y);placeWalkTag()}else feedback('月羽 · '+(stage.dataset.avatarWalk==='loading'?'步行预览加载中':'步行预览暂不可用 · 保持静态站姿'),x,y)}
 function placeLaptopTags(){
@@ -1702,11 +1702,12 @@ function feedback(text,x,y){
 let gazePreview=null,idlePreview=null,idleMount=null,facePreview=null,walkPreview=null,walkMount=null,routePreview=null,routeMount=null,tailPreview=null,tailMount=null;
 const walkTag=document.querySelector('#walk-tag');walkTag.hidden=true;
 walkTag.addEventListener('click',()=>{if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||novelDialog.open||(!walkPreview&&!routePreview&&!tailPreview))return;const r=walkTag.getBoundingClientRect();if(tailRequested)tailAction(r.left+r.width/2,r.top+r.height/2);else if(routeRequested)routeAction(r.left+r.width/2,r.top+r.height/2,true);else if(walkRequested)walkAction(r.left+r.width/2,r.top+r.height/2)});
-const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',routeAsked=query.get('route')==='1',tailAsked=query.get('tail')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked,routeAsked,tailAsked].filter(Boolean).length>1;
-const gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict,routeRequested=routeAsked&&!previewConflict,tailRequested=tailAsked&&!previewConflict;
+const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',roomWalkAsked=query.get('roomwalk')==='1',routeAsked=query.get('route')==='1'||roomWalkAsked,tailAsked=query.get('tail')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked,routeAsked,tailAsked].filter(Boolean).length>1;
+const roomWalkRequested=roomWalkAsked&&!previewConflict,gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict,routeRequested=routeAsked&&!previewConflict,tailRequested=tailAsked&&!previewConflict;
 // Default room: a real, single-shot qualified tail-tip gesture on a visible
 // avatar tap. Bind lazily only for the gesture; immediately restore original
 // static meshes after completion or cancellation. Never mix preview modes.
+if(roomWalkRequested){document.querySelector('.stage-note').textContent='点空地选位置 · 点人物停步';const entry=document.querySelector('#roomwalk-entry');if(entry){entry.href='./';entry.textContent='退出走步';}}
 const naturalTailAllowed=!gazeAsked&&!idleAsked&&!faceAsked&&!walkAsked&&!routeAsked&&!tailAsked;
 const naturalTailMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let naturalTail=null,naturalTailMount=null,naturalTailSerial=0;
@@ -1866,6 +1867,23 @@ function pick(clientX,clientY){
 // Route clicks are limited to physically visible rug geometry. An empty interactive
 // pick is not a floor hit: raycast all actual scene meshes, including unlabelled
 // walls/furniture, so a click on their silhouette can never move the character.
+function pickVisibleRoomFloor(clientX,clientY){
+ if(currentRoom!=='study'||!roomWalkRequested||diary.open||letter.open||fieldbook.open||novelDialog.open)return null;
+ const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);
+ camera.updateMatrixWorld();scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
+ for(const h of ray.intersectObjects(room01.children,true)){
+  let visible=true,root=null;for(let p=h.object;p;p=p.parent){if(!p.visible){visible=false;break;}if(p===rug||p===house)root=p;}
+  if(!visible)continue;
+  if(root===rug||(root===house&&h.point.y>=.035&&h.point.y<=.052))return h.point;
+  return null; // furniture, walls and the avatar mask the floor behind them
+ }
+ return null;
+}
+function roomWalkSceneBusy(){
+ return bedPrepareStart!==null||drawerStart!==null||laptopLidStart!==null||shelfBookStart!==null||
+  cushionStart!==null||shadeStart!==null||Math.abs(mailProgress-(mailOpen?1:0))>.001||
+  wardrobeDoors.some(({hinge,sign})=>Math.abs(hinge.rotation.y+sign*(wardrobeOpen?Math.PI*.48:0))>.003);
+}
 function pickVisibleRug(clientX,clientY){
  if(currentRoom!=='study'||!routeRequested||diary.open||letter.open||fieldbook.open||novelDialog.open)return null;
  const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);
@@ -1887,6 +1905,14 @@ canvas.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7){down=null;return;}down=null;
  if(diary.open||letter.open||fieldbook.open||novelDialog.open)return;
  const name=pick(e.clientX,e.clientY);
+ if(roomWalkRequested&&currentRoom==='study'&&routePreview){
+  if(routePreview.enabled&&name&&name!=='moonfeather-static'){feedback('先在安全落脚点停下，再操作物件',e.clientX,e.clientY);routePreview.stop();return}
+  if(!name){const p=pickVisibleRoomFloor(e.clientX,e.clientY);if(p){
+   if(roomWalkSceneBusy()){feedback('等场景物件停稳再走',e.clientX,e.clientY);return}
+   feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY);return;
+  }}
+ }
+
  if(name==='bath-door'){switchRoom('bath');return}
  if(name==='bath-return'){switchRoom('study');return}
  if(name==='bath-curtain'){setCurtain();feedback(curtainOpen?'浴帘 · 已拉开':'浴帘 · 已合上',e.clientX,e.clientY);return}
@@ -1924,7 +1950,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='diary'){showDiary();return}
  if(name==='lamp'){lampOn=!lampOn;updateLamp();feedback(lampOn?'小夜灯 · 已点亮':'小夜灯 · 已熄灭',e.clientX,e.clientY);return}
  if(descriptions[name]){feedback(descriptions[name],e.clientX,e.clientY);return}
- if(!name&&routeRequested&&routePreview){const p=pickVisibleRug(e.clientX,e.clientY);if(p)feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY)}
+ if(!name&&routeRequested&&!roomWalkRequested&&routePreview){const p=pickVisibleRug(e.clientX,e.clientY);if(p)feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY)}
 });
 document.querySelector('#reset').addEventListener('click',()=>{resetCamera();gazePreview?.neutral();facePreview?.neutral();walkPreview?.reset();routePreview?.reset();tailPreview?.reset();cancelNaturalTail();cancelNaturalSmile();placeWalkTag()});
 function rotate(d){const v=camera.position.clone().sub(controls.target);const s=new THREE.Spherical().setFromVector3(v);s.theta=THREE.MathUtils.clamp(s.theta+d,controls.minAzimuthAngle,controls.maxAzimuthAngle);v.setFromSpherical(s);camera.position.copy(controls.target).add(v);controls.update();}
@@ -1937,7 +1963,7 @@ let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCo
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=20270102-compat1').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b',onProgress:(loaded,total)=>window.dispatchEvent(new CustomEvent('moon-model-progress',{detail:{loaded,total}}))})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(tailRequested){stage.dataset.avatarTail='loading';tailMount=import('./tail-preview.mjs?v=4dcfc02').then(({startTailPreview})=>startTailPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{tailPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarTail='static-fallback';placeWalkTag();return null});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=import('./world-route-controller.mjs?v=route-natural1').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}// Keep the opaque startup cover until the verified model is in the scene
+const avatarMount=import('./static-avatar-adapter.mjs?v=20270102-compat1').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b',onProgress:(loaded,total)=>window.dispatchEvent(new CustomEvent('moon-model-progress',{detail:{loaded,total}}))})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(tailRequested){stage.dataset.avatarTail='loading';tailMount=import('./tail-preview.mjs?v=4dcfc02').then(({startTailPreview})=>startTailPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{tailPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarTail='static-fallback';placeWalkTag();return null});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=(roomWalkRequested?import('./room-walk-preview.mjs?v=20270102-1').then(({startRoomWalk})=>startRoomWalk({THREE,loaded:r,renderer,software,stage,room:room01,house,rug,groups,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})):import('./world-route-controller.mjs?v=roomwalk1').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag}))).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}// Keep the opaque startup cover until the verified model is in the scene
 // and a complete frame has actually rendered.
 requestAnimationFrame(()=>{
  try{
