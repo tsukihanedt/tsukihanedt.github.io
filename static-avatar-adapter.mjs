@@ -1,15 +1,31 @@
 // Strict reader scoped ONLY to the independently evaluated static clothed GLB generated for this room.
 // It never requests the source BLEND, obsolete avatar, or any other model. No skin/animations.
+import {sha256Hex} from './sha256-fallback.mjs';
 const EXPECTED='34a904b1ce84b14123dd89fe194a741f560b99c1c2f5c91df3e52dafdc3a91e9';
 const SIZE=13747508;
 const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
 const sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
-export async function loadStaticMoonFeather(T,{url='./assets/moonfeather-neutral-standing.glb',software=false,decodeImage=null,fetcher=fetch}={}){
+export async function loadStaticMoonFeather(T,{url='./assets/moonfeather-neutral-standing.glb',software=false,decodeImage=null,fetcher=fetch,onProgress=()=>{}}={}){
  const response=await fetcher(url);
  if(!response.ok)throw Error('MoonFeather file unavailable');
- const asset=await response.arrayBuffer();
+ let asset;
+ if(response.body?.getReader){
+  const reader=response.body.getReader(),bytes=new Uint8Array(SIZE);let offset=0,last=-1;
+  while(true){const {done,value}=await reader.read();if(done)break;
+   if(offset+value.byteLength>SIZE){await reader.cancel();throw Error('Unexpected MoonFeather file size');}
+   bytes.set(value,offset);offset+=value.byteLength;
+   const percent=Math.floor(offset/SIZE*100);if(percent!==last){last=percent;onProgress(offset,SIZE);}
+  }
+  if(offset!==SIZE)throw Error('Unexpected MoonFeather file size');
+  asset=bytes.buffer;
+ }else asset=await response.arrayBuffer();
  if(asset.byteLength!==SIZE)throw Error('Unexpected MoonFeather file size');
- const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',asset))].map(v=>v.toString(16).padStart(2,'0')).join('');
+ let hash;
+ try{
+  const subtle=globalThis.crypto?.subtle;
+  if(!subtle)throw Error('SubtleCrypto unavailable');
+  hash=[...new Uint8Array(await subtle.digest('SHA-256',asset))].map(v=>v.toString(16).padStart(2,'0')).join('');
+ }catch{hash=sha256Hex(asset);}
  if(hash!==EXPECTED)throw Error('MoonFeather file failed verified hash');
  const dv=new DataView(asset);if(dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2||dv.getUint32(8,true)!==asset.byteLength||dv.getUint32(16,true)!==0x4e4f534a)throw Error('invalid GLB');
  const n=dv.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(asset,20,n))),off=20+n;
@@ -26,7 +42,13 @@ export async function loadStaticMoonFeather(T,{url='./assets/moonfeather-neutral
  // In ordinary browser, decode embedded exact texture bytes and preserve glTF top-left orientation.
  // Software room expects canvas textures sampled at 1-v, so invert only decoded canvas vertically.
  async function browserDecode(blob){
-  const im=await createImageBitmap(blob);
+  let im;
+  try{if(typeof createImageBitmap!=='function')throw Error('bitmap decoder unavailable');im=await createImageBitmap(blob);}
+  catch{
+   const url=URL.createObjectURL(blob);
+   try{im=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('texture decode failed'));image.src=url;});}
+   finally{URL.revokeObjectURL(url);}
+  }
   if(!software)return im;
   const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const ctx=c.getContext('2d');
   ctx.translate(0,c.height);ctx.scale(1,-1);ctx.drawImage(im,0,0);im.close?.();return c;
@@ -68,10 +90,10 @@ export async function loadStaticMoonFeather(T,{url='./assets/moonfeather-neutral
  if(Math.abs(bounds.min.y+.005999985616654158)>1e-5||Math.abs(bounds.max.y-1.1895165328983808)>1e-5)throw Error('unexpected neutral bounds');
  return {model,bounds,hash,bytes:asset.byteLength};
 }
-export async function mountStaticMoonFeather({THREE:T,parent,stage,renderer,software=false,url,decodeImage,fetcher}){
+export async function mountStaticMoonFeather({THREE:T,parent,stage,renderer,software=false,url,decodeImage,fetcher,onProgress}){
  if(stage)stage.dataset.avatar='static-loading';
  try{
-  const r=await loadStaticMoonFeather(T,{url,software,decodeImage,fetcher});
+  const r=await loadStaticMoonFeather(T,{url,software,decodeImage,fetcher,onProgress});
   const placement=new T.Group();placement.name='MoonFeather static standing';placement.userData.item='moonfeather-static';
   placement.scale.setScalar(1.75);placement.position.set(.25,.084-r.bounds.min.y*1.75,.81);placement.rotation.y=.66;placement.add(r.model);parent.add(placement);placement.updateMatrixWorld(true);
   if(stage){stage.dataset.avatar='static-ready';stage.dataset.avatarSha=r.hash;stage.dataset.avatarMode='static';}

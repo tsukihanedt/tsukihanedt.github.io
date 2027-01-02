@@ -109,3 +109,9 @@
 .room-loading-card p{font-size:14px;line-height:1.6;margin:0;color:#6f6284}
 #loading-retry{border:1px solid #bba8cf;background:#fff9ff;border-radius:12px;padding:9px 16px;color:#614b7b}
 #loading-retry[hidden],.loading[hidden]{display:none}
+
+.mast-actions{display:flex;align-items:center;gap:10px}
+.bookshelf-entry,.loading-bookshelf{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 15px;border:1px solid #fff;border-radius:99px;background:#fff8ec;color:#634d76;text-decoration:none;font:700 14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px #6e568b16}
+.bookshelf-entry:hover,.loading-bookshelf:hover{background:#fff0d3}
+.bookshelf-entry:focus-visible,.loading-bookshelf:focus-visible{outline:3px solid #8f7ec3;outline-offset:3px}
+@media(max-width:700px){.mast-actions{gap:6px}.bookshelf-entry{padding:7px 11px;min-height:38px;font-size:13px}}

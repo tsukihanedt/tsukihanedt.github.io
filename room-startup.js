@@ -12,7 +12,7 @@
   if(state!=='loading')return;
   message.textContent='人物仍在加载。网络较慢时需要多等一会儿，也可以重试。';
   retry.hidden=false;
- },90000);
+ },20000);
  function ready(){
   if(state!=='loading')return;
   state='ready';clearTimeout(timer);
@@ -27,6 +27,14 @@
   retry.hidden=false;
  }
  stage.dataset.startup='loading';
+ window.addEventListener('moon-model-progress',event=>{
+  if(state!=='loading')return;
+  const {loaded,total}=event.detail||{};
+  if(Number.isFinite(loaded)&&Number.isFinite(total)&&total>0){
+   const percent=Math.min(100,Math.max(0,Math.floor(loaded/total*100)));
+   message.textContent=percent===100?'人物已下载，正在校验和准备画面…':'正在加载人物 '+percent+'%，准备好后展示房间…';
+  }
+ });
  window.addEventListener('moon-room-ready',ready);
  window.addEventListener('moon-room-load-error',failed);
  retry.addEventListener('click',()=>window.location.reload());
