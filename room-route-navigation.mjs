@@ -2,7 +2,7 @@
 // a neutral supported pose. Geometry paths are guides, never root teleports.
 import {createSceneNavigator} from './scene-nav-planner.mjs';
 import {snapshotSceneNavigation} from './scene-nav-snapshot.mjs';
-import {fitRoomGait} from './world-route-controller.mjs?v=roomwalk2';
+import {fitRoomGait,planBoundedRoute} from './world-route-controller.mjs?v=turn4';
 export const ROOM_BOUNDS=Object.freeze({minX:-4.35,maxX:4.35,minZ:-3.85,maxZ:3.85});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
@@ -33,8 +33,16 @@ export function makeRoomNavigation(T,{room,exclude=[],sweptBounds=[]}){
 // Plan on the deterministic clearance grid, then fit actual supported gait
 // starts, turns and stops to successive waypoints. Fail closed if a fit fails.
 // No point is snapped onto the goal: arrival is the actual authored foot pose.
-export function planRoomRoute(from,goal,data,nav,{fit=fitRoomGait,maxLegs=24}={}){
+export function planRoomRoute(from,goal,data,nav,{fit=fitRoomGait,maxLegs=24,direct=planBoundedRoute}={}){
  if(!nav.safe(from)||!nav.safe(goal))return null;
+ if(dist(from,goal)<=.18)return null;
+ // Prefer one continuous supported gait when it can safely reach the target.
+ // The grid is a fallback for furniture, not a reason to stop and restart at
+ // every arbitrary waypoint. In particular, avoid a tiny final shuffle.
+ const straight=direct?.(from,goal,data,nav.safe);
+ if(straight?.halfSteps>=2&&straight.error<=.18){
+  return {segments:straight.segments,legs:[straight],arrival:straight.arrival,goal,error:straight.error};
+ }
  let p={...from},legs=[],remaining=0;
  for(let count=0;count<maxLegs;count++){
   if(dist(p,goal)<=.18)return legs.length?{segments:legs.flatMap(x=>x.segments),legs,arrival:legs.at(-1).arrival,goal,error:dist(p,goal)}:null;
@@ -74,3 +82,4 @@ export function roomSweptBounds(T,groups){
  }
  return out;
 }
+
