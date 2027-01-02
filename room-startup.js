@@ -16,7 +16,9 @@
  function ready(){
   if(state!=='loading')return;
   state='ready';clearTimeout(timer);
-  behind.forEach((el,i)=>{el.inert=previous[i];});
+  // The software renderer may replace the canvas while loading. Restore the
+  // live element, not just the detached original, or pointer input stays inert.
+  behind.forEach((el,i)=>{const live=el.id?document.getElementById(el.id):el;if(live)live.inert=previous[i];});
   stage.setAttribute('aria-busy','false');stage.dataset.startup='ready';
   overlay.hidden=true;
  }

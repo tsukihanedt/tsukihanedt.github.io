@@ -9,13 +9,13 @@ function setup(){
   setAttribute(k,v){this.attrs[k]=v;}
  }
  const stage=new El(),overlay=new El(),message=new El(),retry=new El(),canvas=new El(),button=new El(),originalInert=new El();
- originalInert.inert=true;retry.hidden=true;stage.children=[canvas,button,originalInert,overlay];
- const els={stage,loading:overlay,'loading-message':message,'loading-retry':retry};
+ canvas.id='scene';originalInert.inert=true;retry.hidden=true;stage.children=[canvas,button,originalInert,overlay];
+ const els={stage,scene:canvas,loading:overlay,'loading-message':message,'loading-retry':retry};
  const win=new EventTarget();let timer,cleared=false,reloaded=false;
  win.location={reload:()=>{reloaded=true;}};
  runInNewContext(source,{document:{getElementById:id=>els[id]},window:win,
   setTimeout:fn=>{timer=fn;return 1;},clearTimeout:()=>{cleared=true;}});
- return {stage,overlay,message,retry,canvas,button,originalInert,win,timeout:()=>timer(),get cleared(){return cleared},get reloaded(){return reloaded}};
+ return {stage,overlay,message,retry,canvas,button,originalInert,win,replaceCanvas:el=>{els.scene=el;},timeout:()=>timer(),get cleared(){return cleared},get reloaded(){return reloaded}};
 }
 test('room stays covered and inert until the first complete model frame',()=>{
  const x=setup();assert.equal(x.overlay.hidden,false);assert.equal(x.canvas.inert,true);assert.equal(x.stage.dataset.startup,'loading');
@@ -32,4 +32,10 @@ test('a failed model never reveals an empty room; retry reloads',()=>{
 test('slow loads remain covered but offer retry; eventual success still works',()=>{
  const x=setup();x.timeout();assert.equal(x.retry.hidden,false);assert.equal(x.overlay.hidden,false);
  x.win.dispatchEvent(new Event('moon-room-ready'));assert.equal(x.overlay.hidden,true);
+});
+
+test('software-renderer replacement is released when the room becomes ready',()=>{
+ const x=setup(),replacement={inert:true};
+ x.replaceCanvas(replacement);x.win.dispatchEvent(new Event('moon-room-ready'));
+ assert.equal(replacement.inert,false);assert.equal(x.overlay.hidden,true);
 });
