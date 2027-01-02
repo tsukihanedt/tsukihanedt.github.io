@@ -2,7 +2,7 @@
 // a neutral supported pose. Geometry paths are guides, never root teleports.
 import {createSceneNavigator} from './scene-nav-planner.mjs';
 import {snapshotSceneNavigation} from './scene-nav-snapshot.mjs';
-import {fitRoomGait} from './world-route-controller.mjs?v=roomwalk1';
+import {fitRoomGait} from './world-route-controller.mjs?v=roomwalk2';
 export const ROOM_BOUNDS=Object.freeze({minX:-4.35,maxX:4.35,minZ:-3.85,maxZ:3.85});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});

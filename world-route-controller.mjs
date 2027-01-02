@@ -1,8 +1,18 @@
 // Private, opt-in bounded rug navigation: explicit reversible executed-edge graph. Original model, placement scale and gait keys unchanged.
 // Separate transition patch lifts a free foot; planted contact centre drives root translation.
 import {attachMoonFeatherWalkRepair} from './moonfeather-walk-toggle-fixed-v2-runtime.mjs?v=105cc3c';
-export const ROUTE_SPEED=.25*1.75, SCALE=1.75, BODY_RADIUS=.75, FOOT_RADIUS=.43;
-const CAP=.1, TAU=2*Math.PI, MAX_TURN=Math.PI/12, TURN_TIME=.5, START_TIME=.5, MAX_STEPS=8, MAX_SNAP=.18, MAX_TRAIL=80;
+export const ROUTE_SPEED=.1351558672913018/.36, SCALE=1.75, BODY_RADIUS=.75, FOOT_RADIUS=.43;
+// Measured from the pinned rig: forward displacement of the stance ankle
+// over each half-cycle, averaged across left and right. This is a distance
+// curve, not a time-linear slide. The source skin and bone lengths stay intact.
+const HALF_STRIDE=.1351558672913018;
+const STANCE_DISTANCE=[0,.0232004,.0466583,.0703061,.0941132,.1166548,.1392556,.1619443,.184699,.2069881,.22928,.2515745,.2740254,.2963507,.3168314,.3283996,.3410426,.3561137,.3716604,.3859021,.3992835,.4157592,.4325919,.44972,.4671071,.4869359,.5055141,.5243792,.5434711,.5648466,.5864589,.608301,.6303621,.6537028,.6773206,.7012028,.725358,.7489654,.7725497,.7964375,.8206261,.8435604,.8668137,.8903748,.9142017,.935834,.95706,.9783393,1];
+function stanceDistance(u){
+ const f=clamp(u)*(STANCE_DISTANCE.length-1),i=Math.min(STANCE_DISTANCE.length-2,Math.floor(f)),a=f-i;
+ return STANCE_DISTANCE[i]*(1-a)+STANCE_DISTANCE[i+1]*a;
+}
+
+const CAP=.75, TAU=2*Math.PI, MAX_TURN=Math.PI/12, TURN_TIME=.30, START_TIME=.40, MAX_STEPS=12, MAX_SNAP=.18, MAX_TRAIL=80;
 const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const xy=(x,z)=>({x,z}), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const rot=(a,h)=>xy(Math.cos(h)*a[0]+Math.sin(h)*a[1],-Math.sin(h)*a[0]+Math.cos(h)*a[1]);
@@ -13,7 +23,7 @@ function interp(seq,u){const f=clamp(u)*(seq.length-1),i=Math.min(seq.length-2,M
 function poseCenter(seg,u){return seg.kind==='stop'?interp(seg.patch.centers,1-u):interp(seg.patch.centers,u)}
 export function sampleSegment(seg,u){u=clamp(u);
  if(seg.base)return sampleSegment(seg.base,seg.u0+(seg.u1-seg.u0)*u);
- if(seg.kind==='loop'){const p=add(seg.from,xy(Math.sin(seg.from.yaw),Math.cos(seg.from.yaw)),ROUTE_SPEED*seg.duration*u);return {...p,yaw:seg.from.yaw,phase:(seg.phase0+.5*u)%1};}
+ if(seg.kind==='loop'){const p=add(seg.from,xy(Math.sin(seg.from.yaw),Math.cos(seg.from.yaw)),HALF_STRIDE*stanceDistance(u));return {...p,yaw:seg.from.yaw,phase:(seg.phase0+.5*u)%1};}
  const h=seg.kind==='turn'?seg.from.yaw+seg.angle*smooth(u):seg.from.yaw;
  return rootFromAnchor(seg.plant,poseCenter(seg,u),h);
 }
@@ -23,14 +33,14 @@ const mkPatch=(kind,from,name,data,angle=0)=>{
  seg.to=sampleSegment(seg,1);return seg;
 };
 const mkLoop=(from,i)=>{
- const seg={kind:'loop',from,duration:.5,phase0:(i%2)*.5};seg.to=sampleSegment(seg,1);return seg;
+ const seg={kind:'loop',from,duration:HALF_STRIDE/ROUTE_SPEED,phase0:(i%2)*.5};seg.to=sampleSegment(seg,1);return seg;
 };
 const stopFrom=(from,i,data)=>mkPatch('stop',from,(i%2)?'stop1':'stop0',data);
 function validSegment(seg,safe){
  // Margin is 1-Lipschitz in XZ (distance-to-AABB and scaled ellipse); bound the
  // normalized root speed by the linear centre-track slope plus maximum pivot speed.
  // Thus between adjacent 1/32 samples, margin can fall at most speed/64.
- let speed=ROUTE_SPEED*seg.duration;
+ let speed=HALF_STRIDE*1.17; // maximum normalized stance-curve slope
  if(seg.kind!=='loop'){
   const c=seg.patch.centers,n=c.length;let slope=0,radius=0;
   for(let i=0;i<n;i++){radius=Math.max(radius,Math.hypot(...c[i]));if(i)slope=Math.max(slope,Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1])*(n-1))}
@@ -168,11 +178,27 @@ export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,ro
  function applyPose(seg,u){
   if(seg.kind==='loop')walk.sampleForQA('loop',sampleSegment(seg,u).phase);
   else{
-   let v=seg.kind==='stop'?1-u:u;
+   let v=seg.kind==='stop'?1-u:seg.kind==='turn'?smooth(u):u;
    walk.sampleForQA('transition',seg.kind==='turn'?0:v,seg.patch.phase??0);
    for(const [n,seq]of Object.entries(seg.patch.tracks)){let f=clamp(v)*(seq.length-1),i=Math.min(seq.length-2,Math.floor(f)),a=f-i;
     q0.fromArray(seq[i]).normalize();q1.fromArray(seq[i+1]).normalize();walk.bones.get(n).quaternion.slerpQuaternions(q0,q1,a).normalize();
    }loaded.model.updateMatrixWorld(true);
+   if(seg.kind==='turn'){
+    // Look into the turn before the chest follows. Local rotations only;
+    // endpoint envelopes are zero so reversible edges stay exact.
+    const sign=Math.sign(seg.angle);
+    const lead=Math.sin(Math.PI*clamp(u/.82));
+    const follow=Math.sin(Math.PI*clamp((u-.10)/.85));
+    const twist=(name,angle)=>{
+     const b=walk.bones.get(name);if(!b||Math.abs(angle)<1e-9)return;
+     b.updateWorldMatrix(true,false);
+     const parent=b.parent.getWorldQuaternion(new T.Quaternion());
+     const worldTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle);
+     b.quaternion.premultiply(parent.clone().invert().multiply(worldTurn).multiply(parent)).normalize();
+     b.updateWorldMatrix(true,true);
+    };
+    twist('Chest',sign*.025*follow);twist('Head',sign*.085*lead);
+   }
   }
  }
  function apply(e,u){
@@ -245,12 +271,12 @@ export async function startWorldRoute({THREE:T,loaded,renderer,software,stage,ro
  function advance(dt){
   if(disposed||!current)return false;sync();if(blockedReason||!current)return false;
   let rem=Math.min(CAP,Math.max(0,dt)),guard=0,changed=false;
-  try{while(current&&rem>1e-10&&guard++<4){const k=Math.min(current.duration-t,rem);t+=k;rem-=k;apply(current,t/current.duration);changed=true;if(t>=current.duration-1e-10)next();}if(changed)update();return changed}catch(e){console.warn('Route motion refused:',e.message);hold();dispose();return false}
+  try{while(current&&rem>1e-10&&guard++<16){const k=Math.min(current.duration-t,rem);t+=k;rem-=k;apply(current,t/current.duration);changed=true;if(t>=current.duration-1e-10)next();}if(changed)update();return changed}catch(e){console.warn('Route motion refused:',e.message);hold();dispose();return false}
  }
  function tick(now){
   if(disposed)return false;sync();if(blockedReason||!current){last=null;return false;}
   if(!Number.isFinite(now))return false;if(last===null||now<last){last=now;return false;}
-  const elapsed=now-last,minPeriod=software?Math.max(100,renderCost*2):12;if(elapsed<minPeriod)return false;last=now;return advance(elapsed/1000);
+  const elapsed=now-last,minPeriod=software?Math.max(75,renderCost*.7):12;if(elapsed<minPeriod)return false;last=now;return advance(elapsed/1000);
  }
  doc.addEventListener?.('visibilitychange',sync);motion.addEventListener?.('change',sync);win?.addEventListener?.('pagehide',onPageHide);
  blockedReason=reason();park();

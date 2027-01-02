@@ -3,6 +3,7 @@ import { OrbitControls } from './OrbitControls.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { createNovelReader } from './novel-reader.mjs?v=5';
 import { createShelfExtraction } from './shelf-extraction.mjs?v=1';
+import {roomModes,nearestVolume,createWalkIntro} from './room-experience.mjs?v=1';
 const novelDialog=document.querySelector('#novel-reader');
 const novelTag=document.querySelector('#novel-book-tag');
 const sequelTag=document.querySelector('#sequel-book-tag');
@@ -1555,6 +1556,22 @@ shelfExtraction=createShelfExtraction({
  open:n=>{novelReader.open(n);return novelDialog.open;}
 });
 function pullNovel(n){return shelfExtraction.begin(n,performance.now());}
+function pullFromShelf(x,y){
+ camera.updateMatrixWorld();scene.updateMatrixWorld(true);
+ const r=canvas.getBoundingClientRect();
+ const points=[novelSpine,sequelSpine,serialSpine].map(spine=>{
+  if(!spine)return null;
+  const v=spine.getWorldPosition(new THREE.Vector3()).project(camera);
+  return {x:r.left+(v.x*.5+.5)*r.width,y:r.top+(.5-v.y*.5)*r.height};
+ });
+ const n=nearestVolume(points,x,y);if(n>=0)pullNovel(n);
+}
+document.querySelector('#shelf-open')?.addEventListener('click',()=>{
+ if(currentRoom!=='study')switchRoom('study');
+ if(stage.dataset.startup!=='ready'){novelReader.open(0);return;}
+ pullNovel(0);
+});
+
 novelTag.addEventListener('click',()=>pullNovel(0));
 sequelTag.addEventListener('click',()=>pullNovel(1));
 serialTag.addEventListener('click',()=>pullNovel(2));
@@ -1714,12 +1731,20 @@ function feedback(text,x,y){
 let gazePreview=null,idlePreview=null,idleMount=null,facePreview=null,walkPreview=null,walkMount=null,routePreview=null,routeMount=null,tailPreview=null,tailMount=null;
 const walkTag=document.querySelector('#walk-tag');walkTag.hidden=true;
 walkTag.addEventListener('click',()=>{if(currentRoom!=='study'||diary.open||letter.open||fieldbook.open||novelDialog.open||(!walkPreview&&!routePreview&&!tailPreview))return;const r=walkTag.getBoundingClientRect();if(tailRequested)tailAction(r.left+r.width/2,r.top+r.height/2);else if(routeRequested)routeAction(r.left+r.width/2,r.top+r.height/2,true);else if(walkRequested)walkAction(r.left+r.width/2,r.top+r.height/2)});
-const query=new URLSearchParams(location.search),gazeAsked=query.get('gaze')==='1',idleAsked=query.get('idle')==='1',faceAsked=query.get('face')==='1',walkAsked=query.get('walk')==='1',roomWalkAsked=query.get('roomwalk')==='1',routeAsked=query.get('route')==='1'||roomWalkAsked,tailAsked=query.get('tail')==='1',previewConflict=[gazeAsked,idleAsked,faceAsked,walkAsked,routeAsked,tailAsked].filter(Boolean).length>1;
-const roomWalkRequested=roomWalkAsked&&!previewConflict,gazeRequested=gazeAsked&&!previewConflict,idleRequested=idleAsked&&!previewConflict,faceRequested=faceAsked&&!previewConflict,walkRequested=walkAsked&&!previewConflict,routeRequested=routeAsked&&!previewConflict,tailRequested=tailAsked&&!previewConflict;
+const {gazeAsked,idleAsked,faceAsked,walkAsked,tailAsked,roomWalkAsked,routeAsked,previewConflict,
+ roomWalkRequested,gazeRequested,idleRequested,faceRequested,walkRequested,routeRequested,tailRequested}=roomModes(location.search);
+let pendingRoomAction=null;
+const intro=createWalkIntro({
+ seen:()=>{try{return sessionStorage.getItem('tsukihane-walk-intro')==='1'}catch{return false}},
+ remember:()=>{try{sessionStorage.setItem('tsukihane-walk-intro','1')}catch{}},
+ reduced:()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+});
+document.addEventListener('pointerdown',()=>{intro.cancel();pendingRoomAction=null;},{capture:true});
+document.addEventListener('keydown',()=>intro.cancel(),{capture:true,once:true});
 // Default room: a real, single-shot qualified tail-tip gesture on a visible
 // avatar tap. Bind lazily only for the gesture; immediately restore original
 // static meshes after completion or cancellation. Never mix preview modes.
-if(roomWalkRequested){document.querySelector('.stage-note').textContent='点空地选位置 · 点人物停步';const entry=document.querySelector('#roomwalk-entry');if(entry){entry.href='./';entry.textContent='退出走步';}}
+if(roomWalkRequested){document.querySelector('.stage-note').textContent='点空地选位置 · 点人物停步';const entry=document.querySelector('#roomwalk-entry');if(entry){entry.href='?roomwalk=0';entry.textContent='关闭走步';}}
 const naturalTailAllowed=!gazeAsked&&!idleAsked&&!faceAsked&&!walkAsked&&!routeAsked&&!tailAsked;
 const naturalTailMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let naturalTail=null,naturalTailMount=null,naturalTailSerial=0;
@@ -1918,9 +1943,15 @@ canvas.addEventListener('pointerup',e=>{
  if(diary.open||letter.open||fieldbook.open||novelDialog.open)return;
  const name=pick(e.clientX,e.clientY);
  if(roomWalkRequested&&currentRoom==='study'&&routePreview){
+  if(routePreview.enabled&&['library','novel-book','sequel-book','serial-book'].includes(name)){
+   const x=e.clientX,y=e.clientY;
+   pendingRoomAction=()=>name==='library'?pullFromShelf(x,y):pullNovel(['novel-book','sequel-book','serial-book'].indexOf(name));
+   routePreview.stop();return;
+  }
   if(routePreview.enabled&&name&&name!=='moonfeather-static'){feedback('先在安全落脚点停下，再操作物件',e.clientX,e.clientY);routePreview.stop();return}
   if(!name){const p=pickVisibleRoomFloor(e.clientX,e.clientY);if(p){
    if(roomWalkSceneBusy()){feedback('等场景物件停稳再走',e.clientX,e.clientY);return}
+   if(routePreview.enabled){pendingRoomAction=()=>routePreview.moveTo(p.x,p.z);routePreview.stop();feedback('停稳后走过去',e.clientX,e.clientY);return;}
    feedback('月羽 · '+routePreview.moveTo(p.x,p.z),e.clientX,e.clientY);return;
   }}
  }
@@ -1947,7 +1978,7 @@ canvas.addEventListener('pointerup',e=>{
  if(name==='wardrobe'){toggleWardrobe();feedback(wardrobeOpen?'衣柜 · 门已打开':'衣柜 · 门已合上',e.clientX,e.clientY);return}
  if(name==='bedlamp'){bedLampOn=!bedLampOn;updateBedLamp();feedback(bedLampOn?'床头月灯 · 已点亮':'床头月灯 · 已熄灭',e.clientX,e.clientY);return}
  if(name==='novel-book'){pullNovel(0);return}
- if(name==='library'){location.href='./bookshelf.html';return}
+ if(name==='library'){pullFromShelf(e.clientX,e.clientY);return}
  if(name==='sequel-book'){pullNovel(1);return}
  if(name==='serial-book'){pullNovel(2);return}
  if(name==='shelf-book'){const note=toggleShelfBook();if(note)feedback(note,e.clientX,e.clientY);placeShelfBookTag();return}
@@ -1971,11 +2002,11 @@ let day=false;document.querySelector('#light').addEventListener('click',()=>{day
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const aspect=w/h;const frame=Math.max(13.25,12.8/aspect);camera.left=-frame*aspect/2;camera.right=frame*aspect/2;camera.top=frame/2;camera.bottom=-frame/2;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(stage);resize();
 const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;synchronizeSky();updateAmbience(0,new Date(),true);
-let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);advanceLaptopLid(t);advanceShelfBook(t);shelfExtraction?.tick(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t),naturalTailFrame=tickNaturalTail(t),naturalSmileFrame=tickNaturalSmile(t);if((idleFrame||walkFrame||routeFrame||tailFrame||naturalTailFrame||naturalSmileFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost);if(naturalTailFrame)naturalTail?.afterRender(cost);if(naturalSmileFrame)naturalSmile?.afterRender(cost)}else renderer.render(scene,camera);});
+let time=0;renderer.setAnimationLoop(t=>{controls.update();if(Math.abs(journalCover.rotation.z-coverTarget)>.006){journalCover.rotation.z=prefersReduced||software?coverTarget:THREE.MathUtils.lerp(journalCover.rotation.z,coverTarget,.19);if(software)renderer.force=true;}else journalCover.rotation.z=coverTarget;if(currentRoom==='study'){updateAmbience(t);drawerPose(t);cushionPose(t);studyShadePose(t);advanceBedPrep(t);advanceLaptopLid(t);advanceShelfBook(t);shelfExtraction?.tick(t);}else advanceBath(t);for(const {hinge,sign} of wardrobeDoors){const dest=-sign*(wardrobeOpen?Math.PI*.48:0);if(Math.abs(hinge.rotation.y-dest)>.002){hinge.rotation.y=prefersReduced||software?dest:THREE.MathUtils.lerp(hinge.rotation.y,dest,.18);if(software)renderer.force=true}else hinge.rotation.y=dest;}advanceMailbox();advancePlantCare(t);advanceFieldbook();sandPose(t);cranePose(t);teaPose(t);orreryPose(t);placeTag();const idleFrame=currentRoom==='study'&&idlePreview?.tick(t);const walkFrame=walkPreview?.tick(t),routeFrame=routePreview?.tick(t),tailFrame=tailPreview?.tick(t),naturalTailFrame=tickNaturalTail(t),naturalSmileFrame=tickNaturalSmile(t);if(roomWalkRequested)intro.tick(t,routePreview,currentRoom==='study'&&stage.dataset.startup==='ready'&&!document.hidden&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open);if(pendingRoomAction&&routePreview?.state==='stopped'&&currentRoom==='study'&&!document.hidden){const run=pendingRoomAction;pendingRoomAction=null;run();}if((idleFrame||walkFrame||routeFrame||tailFrame||naturalTailFrame||naturalSmileFrame)&&software){const started=performance.now();renderer.render(scene,camera);const cost=performance.now()-started;if(idleFrame)idlePreview.afterRender(cost);if(walkFrame)walkPreview.afterRender(cost);if(routeFrame)routePreview.afterRender(cost);if(tailFrame)tailPreview.afterRender(cost);if(naturalTailFrame)naturalTail?.afterRender(cost);if(naturalSmileFrame)naturalSmile?.afterRender(cost)}else renderer.render(scene,camera);});
 
 // Verified, fully dressed static model only. Keep room operational if the asset is unavailable.
 stage.dataset.avatar='static-loading';
-const avatarMount=import('./static-avatar-adapter.mjs?v=20270102-compat1').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b',onProgress:(loaded,total)=>window.dispatchEvent(new CustomEvent('moon-model-progress',{detail:{loaded,total}}))})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(tailRequested){stage.dataset.avatarTail='loading';tailMount=import('./tail-preview.mjs?v=4dcfc02').then(({startTailPreview})=>startTailPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{tailPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarTail='static-fallback';placeWalkTag();return null});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=(roomWalkRequested?import('./room-walk-preview.mjs?v=20270102-1').then(({startRoomWalk})=>startRoomWalk({THREE,loaded:r,renderer,software,stage,room:room01,house,rug,groups,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})):import('./world-route-controller.mjs?v=roomwalk1').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag}))).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}// Keep the opaque startup cover until the verified model is in the scene
+const avatarMount=import('./static-avatar-adapter.mjs?v=20270102-compat1').then(({mountStaticMoonFeather})=>mountStaticMoonFeather({THREE,parent:room01,stage,renderer,software,url:'./moonfeather-neutral-standing.glb?v=34a904b',onProgress:(loaded,total)=>window.dispatchEvent(new CustomEvent('moon-model-progress',{detail:{loaded,total}}))})).then(r=>{groups['moonfeather-static']=r.placement;renderer.force=true;if(gazeRequested){if(software||prefersReduced){stage.dataset.gaze='unsupported'}else{stage.dataset.gaze='loading';const start=()=>import('./gaze-preview.mjs?v=1').then(({startGazePreview})=>{if(currentRoom==='bath'){gazeWhenStudy=start;return null;}return startGazePreview({THREE,loaded:r,renderer,scene,camera,stage});}).then(control=>{if(control){gazePreview=control;controls.maxZoom=2.6;}}).catch(()=>{stage.dataset.gaze='unavailable'});if(currentRoom==='study')start();else gazeWhenStudy=start}}else if(idleRequested){stage.dataset.avatarIdle='loading';idleMount=import('./idle-preview.mjs?v=581dd60').then(({startIdlePreview})=>startIdlePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested})).then(control=>{idlePreview=control;return control;}).catch(()=>{stage.dataset.avatarIdle='static-fallback';return null;});}else if(faceRequested){stage.dataset.avatarFace='loading';import('./face-preview.mjs?v=7d0eb2d').then(({startFacePreview})=>startFacePreview({THREE,loaded:r,renderer,software,stage,gazeActive:gazeRequested,idleActive:idleRequested})).then(control=>{if(control){facePreview=control;controls.maxZoom=3.2;}}).catch(()=>{stage.dataset.avatarFace='static-fallback'});}else if(tailRequested){stage.dataset.avatarTail='loading';tailMount=import('./tail-preview.mjs?v=4dcfc02').then(({startTailPreview})=>startTailPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{tailPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarTail='static-fallback';placeWalkTag();return null});}else if(routeRequested){stage.dataset.avatarRoute='loading';routeMount=(roomWalkRequested?import('./room-walk-preview.mjs?v=20270102-2').then(({startRoomWalk})=>startRoomWalk({THREE,loaded:r,renderer,software,stage,room:room01,house,rug,groups,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})):import('./world-route-controller.mjs?v=roomwalk2').then(({startWorldRoute})=>startWorldRoute({THREE,loaded:r,renderer,software,stage,room:room01,rug,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag}))).then(control=>{routePreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarRoute='static-fallback';placeWalkTag();return null});}else if(walkRequested){stage.dataset.avatarWalk='loading';walkMount=import('./walk-preview.mjs?v=105cc3c').then(({startWalkPreview})=>startWalkPreview({THREE,loaded:r,renderer,software,stage,active:()=>currentRoom==='study'&&!diary.open&&!letter.open&&!fieldbook.open&&!novelDialog.open,onStateChange:placeWalkTag})).then(control=>{walkPreview=control;placeWalkTag();return control}).catch(()=>{stage.dataset.avatarWalk='static-fallback';placeWalkTag();return null});}// Keep the opaque startup cover until the verified model is in the scene
 // and a complete frame has actually rendered.
 requestAnimationFrame(()=>{
  try{
